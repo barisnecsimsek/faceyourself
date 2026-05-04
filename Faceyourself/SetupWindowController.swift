@@ -9,9 +9,14 @@ final class SetupWindowController: NSWindowController {
 
         let window = NSWindow(contentViewController: hostingController)
         window.title = "Faceyourself Settings"
-        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 520, height: 620))
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
+        window.backgroundColor = NSColor(red: 0.05, green: 0.052, blue: 0.058, alpha: 1)
+        window.setContentSize(NSSize(width: 760, height: 640))
+        window.minSize = NSSize(width: 720, height: 600)
         window.center()
 
         super.init(window: window)
