@@ -1,6 +1,6 @@
 # Faceyourself
 
-Faceyourself is a macOS menu-bar app that shows a small mirrored camera preview near the notch while you browse configured social media domains in Safari or Chromium-family browsers. When you leave those domains, the overlay hides and the camera session stops.
+Faceyourself is a macOS app that shows a small mirrored camera preview near the notch while you browse configured social media domains in Safari or Chromium-family browsers. It appears in the Dock by default, also keeps a menu-bar control for quick access, and can hide its Dock icon from Settings. When you leave those domains, the overlay hides and the camera session stops.
 
 ## Build
 

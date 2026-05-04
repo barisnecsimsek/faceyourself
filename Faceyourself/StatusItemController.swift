@@ -6,6 +6,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
 
     private let pauseItem = NSMenuItem(title: "Pause Detection", action: #selector(togglePause), keyEquivalent: "")
+    private let dockIconItem = NSMenuItem(title: "Show in Dock", action: #selector(toggleDockIcon), keyEquivalent: "")
     private let settingsItem = NSMenuItem(title: "Settings...", action: #selector(openSettings), keyEquivalent: ",")
     private let testOverlayItem = NSMenuItem(title: "Test Camera Overlay", action: #selector(testOverlay), keyEquivalent: "")
     private let hideOverlayItem = NSMenuItem(title: "Hide Camera Overlay", action: #selector(hideOverlay), keyEquivalent: "")
@@ -40,7 +41,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
 
-        [pauseItem, settingsItem, testOverlayItem, hideOverlayItem, quitItem].forEach { item in
+        [pauseItem, dockIconItem, settingsItem, testOverlayItem, hideOverlayItem, quitItem].forEach { item in
             item.target = self
         }
 
@@ -51,6 +52,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         lastURLItem.isEnabled = false
 
         menu.addItem(pauseItem)
+        menu.addItem(dockIconItem)
         menu.addItem(.separator())
         menu.addItem(settingsItem)
         menu.addItem(.separator())
@@ -67,6 +69,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private func bindModel() {
         model.$isPaused
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refresh() }
+            .store(in: &cancellables)
+
+        model.$showDockIcon
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.refresh() }
             .store(in: &cancellables)
@@ -120,6 +127,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private func refreshMenuItems() {
         pauseItem.state = model.isPaused ? .on : .off
+        dockIconItem.state = model.showDockIcon ? .on : .off
         hideOverlayItem.isEnabled = model.isOverlayVisible
         statusMessageItem.title = model.monitorMessage
 
@@ -134,6 +142,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func togglePause() {
         model.isPaused.toggle()
+    }
+
+    @objc private func toggleDockIcon() {
+        model.showDockIcon.toggle()
     }
 
     @objc private func openSettings() {

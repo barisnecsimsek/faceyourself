@@ -11,11 +11,12 @@ struct SetupView: View {
         VStack(alignment: .leading, spacing: 18) {
             header
             permissions
+            appBehavior
             domains
             footer
         }
         .padding(24)
-        .frame(minWidth: 520, minHeight: 620)
+        .frame(minWidth: 520, minHeight: 680)
     }
 
     private var header: some View {
@@ -61,6 +62,15 @@ struct SetupView: View {
                     model.actions.checkAutomation()
                 }
             }
+        }
+    }
+
+    private var appBehavior: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("App")
+                .font(.headline)
+
+            Toggle("Show in Dock", isOn: $model.showDockIcon)
         }
     }
 

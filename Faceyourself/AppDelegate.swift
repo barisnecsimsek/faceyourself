@@ -21,15 +21,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
         configureActions()
+        applyDockIconPreference(activate: false)
         statusItemController = StatusItemController(model: appModel)
         configureMonitor()
         monitor.start()
 
-        if !appModel.hasSeenSetup {
+        if !appModel.hasSeenSetup || appModel.showDockIcon {
             showSetupWindow()
         }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showSetupWindow()
+        return true
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -52,6 +57,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .removeDuplicates()
             .sink { [weak self] isPaused in
                 self?.monitor.setPaused(isPaused)
+            }
+            .store(in: &cancellables)
+
+        appModel.$showDockIcon
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] _ in
+                self?.applyDockIconPreference(activate: true)
             }
             .store(in: &cancellables)
     }
@@ -89,6 +102,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         setupWindowController?.show()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func applyDockIconPreference(activate: Bool) {
+        NSApp.setActivationPolicy(appModel.showDockIcon ? .regular : .accessory)
+
+        if activate, appModel.showDockIcon {
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 
     private func requestCameraAccess() {

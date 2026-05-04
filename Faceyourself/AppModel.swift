@@ -53,11 +53,18 @@ final class AppModel: ObservableObject {
     }
 
     private static let hasSeenSetupKey = "Faceyourself.hasSeenSetup"
+    private static let showDockIconKey = "Faceyourself.showDockIcon"
 
     let domainStore: DomainStore
     var actions = Actions()
 
     @Published var isPaused = false
+    @Published var showDockIcon: Bool {
+        didSet {
+            UserDefaults.standard.set(showDockIcon, forKey: Self.showDockIconKey)
+        }
+    }
+
     @Published var isOverlayVisible = false
     @Published var monitorMessage = "Starting Faceyourself"
     @Published var lastObservedURL = ""
@@ -72,6 +79,12 @@ final class AppModel: ObservableObject {
 
     init(domainStore: DomainStore) {
         self.domainStore = domainStore
+
+        if UserDefaults.standard.object(forKey: Self.showDockIconKey) == nil {
+            showDockIcon = true
+        } else {
+            showDockIcon = UserDefaults.standard.bool(forKey: Self.showDockIconKey)
+        }
     }
 
     func markSetupSeen() {
