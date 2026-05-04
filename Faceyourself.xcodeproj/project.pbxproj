@@ -14,6 +14,7 @@
 		32AE6980CF5BF8B4EF6CCB06 /* DomainMatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECC67DB362CF6F58106AADA5 /* DomainMatcherTests.swift */; };
 		33BF8A996BE7F4315B382C12 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BDCA5FDCA2A767C00139EFD /* AppDelegate.swift */; };
 		348AECD7F6FFEDE1CB39963A /* DomainStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6008164C57D0CB5E10BB8C49 /* DomainStoreTests.swift */; };
+		373E9BF88DF33915F315F5CA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 399190368F969DDBBD302596 /* Assets.xcassets */; };
 		504635D77E7FA2937A3FDE1E /* SetupWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF67B4DF2326474F817448BA /* SetupWindowController.swift */; };
 		50CF3E4CB87B1EF51B1290A7 /* SocialBrowsingMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 723B668FB7416049D6703444 /* SocialBrowsingMonitor.swift */; };
 		54DADAE99A269A79B90CF3BF /* FaceyourselfApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A475EBD87C4DCA356C22F01 /* FaceyourselfApp.swift */; };
@@ -78,6 +79,7 @@
 		1500288B74DBDBB388A8176F /* BrowserURLReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserURLReader.swift; sourceTree = "<group>"; };
 		2A475EBD87C4DCA356C22F01 /* FaceyourselfApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceyourselfApp.swift; sourceTree = "<group>"; };
 		2BDCA5FDCA2A767C00139EFD /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		399190368F969DDBBD302596 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		39BED1EC73FD63065C9B083A /* SupportedBrowserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupportedBrowserTests.swift; sourceTree = "<group>"; };
 		3ADF072B08FB122D5CC67CA4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		5240EE8D37D6F21066F0F1EE /* DomainMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainMatcher.swift; sourceTree = "<group>"; };
@@ -179,6 +181,7 @@
 		BE28C66FA43C3A62771AD476 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				399190368F969DDBBD302596 /* Assets.xcassets */,
 				FFC541019434F9F98A51CAE7 /* Faceyourself.entitlements */,
 				3ADF072B08FB122D5CC67CA4 /* Info.plist */,
 			);
@@ -193,6 +196,7 @@
 			buildConfigurationList = A86B5263B587E00F7E3BB2CB /* Build configuration list for PBXNativeTarget "Faceyourself" */;
 			buildPhases = (
 				7F1F76D9CD5B56CDF2F96B90 /* Sources */,
+				C79653EDCEF68A8BA20A0CA2 /* Resources */,
 				EFCB4ECC0A8514D8CE63D3A3 /* Frameworks */,
 				468D2C016095B3D807B8F95A /* Embed Frameworks */,
 			);
@@ -274,6 +278,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C79653EDCEF68A8BA20A0CA2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				373E9BF88DF33915F315F5CA /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		4169D5050F42A0215EB78691 /* Sources */ = {
