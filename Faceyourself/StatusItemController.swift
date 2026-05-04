@@ -10,7 +10,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let pauseItem = NSMenuItem(title: "Pause Detection", action: #selector(togglePause), keyEquivalent: "")
     private let dockIconItem = NSMenuItem(title: "Show in Dock", action: #selector(toggleDockIcon), keyEquivalent: "")
     private let socialTimeItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-    private let resetSocialTimeItem = NSMenuItem(title: "Reset Counter", action: #selector(resetSocialCounter), keyEquivalent: "")
+    private let resetSocialTimeItem = NSMenuItem(title: "Reset Timer", action: #selector(resetSocialCounter), keyEquivalent: "")
     private let settingsItem = NSMenuItem(title: "Settings...", action: #selector(openSettings), keyEquivalent: ",")
     private let testOverlayItem = NSMenuItem(title: "Test Camera Overlay", action: #selector(testOverlay), keyEquivalent: "")
     private let hideOverlayItem = NSMenuItem(title: "Hide Camera Overlay", action: #selector(hideOverlay), keyEquivalent: "")

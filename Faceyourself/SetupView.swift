@@ -4,6 +4,7 @@ import SwiftUI
 struct SetupView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var domainStore: DomainStore
+    @ObservedObject var socialTimeCounter: SocialTimeCounter
 
     @State private var newDomain = ""
 
@@ -67,6 +68,13 @@ struct SetupView: View {
                     value: automationStatusLabel,
                     systemImage: automationStatusIcon,
                     tint: automationStatusTint
+                )
+
+                sidebarStatusRow(
+                    title: "Timer",
+                    value: formattedElapsedTime,
+                    systemImage: "timer",
+                    tint: accent
                 )
             }
 
@@ -204,6 +212,10 @@ struct SetupView: View {
             systemImage: "macwindow"
         ) {
             VStack(spacing: 0) {
+                timerRow
+
+                rowDivider
+
                 toggleRow(
                     title: "Show in Dock",
                     subtitle: "Keep Faceyourself visible as a normal app.",
@@ -221,6 +233,34 @@ struct SetupView: View {
                 )
             }
         }
+    }
+
+    private var timerRow: some View {
+        HStack(spacing: 12) {
+            statusIcon(systemImage: "timer", tint: accent)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Social Timer")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.9))
+
+                Text(formattedElapsedTime)
+                    .font(.system(size: 18, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.86))
+            }
+
+            Spacer(minLength: 16)
+
+            Button {
+                model.actions.resetSocialCounter()
+            } label: {
+                Label("Reset Timer", systemImage: "arrow.counterclockwise")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(socialTimeCounter.elapsedSeconds == 0)
+        }
+        .padding(.vertical, 10)
     }
 
     private var domainsSection: some View {
@@ -508,6 +548,15 @@ struct SetupView: View {
 
     private var trimmedNewDomain: String {
         newDomain.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var formattedElapsedTime: String {
+        let totalSeconds = socialTimeCounter.elapsedSeconds
+        let hours = totalSeconds / 3_600
+        let minutes = (totalSeconds / 60) % 60
+        let seconds = totalSeconds % 60
+
+        return String(format: "%02d:%02d:%02d", hours, minutes, seconds)
     }
 
     private func domainPrefix(for domain: String) -> String {

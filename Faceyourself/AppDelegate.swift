@@ -136,7 +136,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showSetupWindow() {
         if setupWindowController == nil {
-            setupWindowController = SetupWindowController(model: appModel)
+            setupWindowController = SetupWindowController(
+                model: appModel,
+                socialTimeCounter: socialTimeCounter
+            )
         }
 
         setupWindowController?.show()

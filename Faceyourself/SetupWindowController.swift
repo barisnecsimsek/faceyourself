@@ -1,10 +1,15 @@
 import AppKit
+import FaceyourselfCore
 import SwiftUI
 
 final class SetupWindowController: NSWindowController {
-    init(model: AppModel) {
+    init(model: AppModel, socialTimeCounter: SocialTimeCounter) {
         let hostingController = NSHostingController(
-            rootView: SetupView(model: model, domainStore: model.domainStore)
+            rootView: SetupView(
+                model: model,
+                domainStore: model.domainStore,
+                socialTimeCounter: socialTimeCounter
+            )
         )
 
         let window = NSWindow(contentViewController: hostingController)
