@@ -457,6 +457,12 @@ private struct OverlayCameraView: View {
     @ObservedObject var cameraController: CameraSessionController
     @ObservedObject var socialTimeCounter: SocialTimeCounter
 
+    @State private var nudgeDeck = NudgeDeck()
+    @State private var nudgeText = ""
+    @State private var nudgeRotationTask: Task<Void, Never>?
+
+    private let timeFormatter = OverlayTimeFormatter()
+
     var body: some View {
         ZStack {
             CameraPreviewView(session: cameraController.session)
@@ -481,6 +487,8 @@ private struct OverlayCameraView: View {
         .frame(width: 360, height: 230)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: .black.opacity(0.32), radius: 14, x: 0, y: 7)
+        .onAppear(perform: startNudgeRotation)
+        .onDisappear(perform: stopNudgeRotation)
     }
 
     private var timerOverlay: some View {
@@ -490,32 +498,145 @@ private struct OverlayCameraView: View {
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0),
-                    .init(color: .black.opacity(0.34), location: 0.42),
-                    .init(color: .black.opacity(0.7), location: 1)
+                    .init(color: .black.opacity(0.2), location: 0.28),
+                    .init(color: .black.opacity(0.74), location: 1)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
-            .frame(height: 86)
+            .frame(height: 82)
             .overlay(alignment: .bottom) {
-                Text(formattedElapsedTime)
-                    .font(.system(size: 34, weight: .light, design: .monospaced))
-                    .monospacedDigit()
+                VStack(spacing: 6) {
+                    AirportText(
+                        text: formattedElapsedTime,
+                        font: .system(size: 11, weight: .medium, design: .monospaced),
+                        tracking: 1.1,
+                        duration: 0.22
+                    )
                     .foregroundStyle(.white.opacity(0.96))
-                    .shadow(color: .black.opacity(0.42), radius: 5, x: 0, y: 2)
-                    .padding(.bottom, 18)
+                    .lineLimit(1)
+
+                    AirportText(
+                        text: nudgeText,
+                        font: .system(size: 8.5, weight: .regular, design: .monospaced),
+                        tracking: 1.05,
+                        duration: 0.58
+                    )
+                    .foregroundStyle(.white.opacity(0.62))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.68)
+                }
+                .multilineTextAlignment(.center)
+                .shadow(color: .black.opacity(0.5), radius: 4, x: 0, y: 2)
+                .padding(.horizontal, 18)
+                .padding(.bottom, 16)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var formattedElapsedTime: String {
-        let totalSeconds = socialTimeCounter.elapsedSeconds
-        let hours = totalSeconds / 3_600
-        let minutes = (totalSeconds / 60) % 60
-        let seconds = totalSeconds % 60
+        timeFormatter.string(fromElapsedSeconds: socialTimeCounter.elapsedSeconds)
+    }
 
-        return String(format: "%02d:%02d:%02d", hours, minutes, seconds)
+    private func startNudgeRotation() {
+        nudgeRotationTask?.cancel()
+
+        if nudgeText.isEmpty {
+            nudgeText = nudgeDeck.next()
+        }
+
+        nudgeRotationTask = Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: randomNudgeInterval())
+
+                if Task.isCancelled {
+                    return
+                }
+
+                nudgeText = nudgeDeck.next()
+            }
+        }
+    }
+
+    private func stopNudgeRotation() {
+        nudgeRotationTask?.cancel()
+        nudgeRotationTask = nil
+    }
+
+    private func randomNudgeInterval() -> UInt64 {
+        UInt64(Double.random(in: 10...15) * 1_000_000_000)
+    }
+}
+
+private struct AirportText: View {
+    let text: String
+    let font: Font
+    let tracking: CGFloat
+    let duration: TimeInterval
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var renderedText = ""
+    @State private var animationTask: Task<Void, Never>?
+
+    private let model = AirportScrambleModel()
+    private let glyphs = AirportScrambleModel.defaultGlyphs
+
+    var body: some View {
+        Text(renderedText.isEmpty ? text : renderedText)
+            .font(font)
+            .monospacedDigit()
+            .kerning(tracking)
+            .onAppear {
+                renderedText = text
+            }
+            .onDisappear {
+                animationTask?.cancel()
+                animationTask = nil
+            }
+            .onChange(of: text) { _, newText in
+                animate(to: newText)
+            }
+    }
+
+    private func animate(to newText: String) {
+        animationTask?.cancel()
+
+        guard !reduceMotion, renderedText != newText else {
+            renderedText = newText
+            return
+        }
+
+        let previousText = renderedText.isEmpty ? text : renderedText
+        let stepCount = max(1, Int(duration * 30))
+        let frameDelay = UInt64(1_000_000_000 / 30)
+
+        animationTask = Task { @MainActor in
+            for step in 0..<stepCount {
+                if Task.isCancelled {
+                    return
+                }
+
+                let progress = Double(step) / Double(stepCount)
+                renderedText = model.displayText(
+                    previous: previousText,
+                    target: newText,
+                    progress: progress,
+                    randomCharacter: randomGlyph
+                )
+
+                try? await Task.sleep(nanoseconds: frameDelay)
+            }
+
+            if !Task.isCancelled {
+                renderedText = newText
+            }
+        }
+    }
+
+    private func randomGlyph(for _: Int) -> Character {
+        glyphs.randomElement() ?? "#"
     }
 }

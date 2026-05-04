@@ -15,6 +15,7 @@
 		33BF8A996BE7F4315B382C12 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BDCA5FDCA2A767C00139EFD /* AppDelegate.swift */; };
 		348AECD7F6FFEDE1CB39963A /* DomainStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6008164C57D0CB5E10BB8C49 /* DomainStoreTests.swift */; };
 		373E9BF88DF33915F315F5CA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 399190368F969DDBBD302596 /* Assets.xcassets */; };
+		4A09A0FD85F3B10008DDDF17 /* OverlayTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1267FDED50AE761EA66D8A /* OverlayTextTests.swift */; };
 		504635D77E7FA2937A3FDE1E /* SetupWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF67B4DF2326474F817448BA /* SetupWindowController.swift */; };
 		50CF3E4CB87B1EF51B1290A7 /* SocialBrowsingMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 723B668FB7416049D6703444 /* SocialBrowsingMonitor.swift */; };
 		54DADAE99A269A79B90CF3BF /* FaceyourselfApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A475EBD87C4DCA356C22F01 /* FaceyourselfApp.swift */; };
@@ -22,6 +23,7 @@
 		71A3184E7D6748B3ACACA9A6 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93F494A488C7F152763DF53 /* AppModel.swift */; };
 		824100FB3E8C2E712A53BFBC /* CameraSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 646FC73522E619A4C9EF57DE /* CameraSessionController.swift */; };
 		87BD9B1DFCA65F3168C35978 /* DomainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7D6918C05BFF5A540CDABB7 /* DomainStore.swift */; };
+		9083E67DC0E963A8EA778181 /* OverlayText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CD933CCED3C5C383A156B26 /* OverlayText.swift */; };
 		984B57B1E71540A567FD0175 /* FaceyourselfCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 12D01AA37F989242A0527B6D /* FaceyourselfCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		B1DAB6FB28221C58B962C481 /* NotchPanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0968C66508D197A095EADE /* NotchPanelController.swift */; };
 		C064975E6B88018AFFFC1F8B /* FaceyourselfCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 12D01AA37F989242A0527B6D /* FaceyourselfCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -92,6 +94,7 @@
 		723B668FB7416049D6703444 /* SocialBrowsingMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialBrowsingMonitor.swift; sourceTree = "<group>"; };
 		7B6FB8BF506BE08EF3B0A630 /* SocialTimeCounterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialTimeCounterTests.swift; sourceTree = "<group>"; };
 		83F63B4E2A5D1D70F91CC3C0 /* FaceyourselfTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FaceyourselfTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9CD933CCED3C5C383A156B26 /* OverlayText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayText.swift; sourceTree = "<group>"; };
 		BC5EEDA30595E7A6F8D7588A /* SocialTimeCounter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialTimeCounter.swift; sourceTree = "<group>"; };
 		C93F494A488C7F152763DF53 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		D7D6918C05BFF5A540CDABB7 /* DomainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainStore.swift; sourceTree = "<group>"; };
@@ -100,6 +103,7 @@
 		F467588FBA750923F4681F3A /* CameraPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreviewView.swift; sourceTree = "<group>"; };
 		F5AEC3E8B30B73BBDE9FEA16 /* SetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupView.swift; sourceTree = "<group>"; };
 		FA0968C66508D197A095EADE /* NotchPanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchPanelController.swift; sourceTree = "<group>"; };
+		FA1267FDED50AE761EA66D8A /* OverlayTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayTextTests.swift; sourceTree = "<group>"; };
 		FFC541019434F9F98A51CAE7 /* Faceyourself.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Faceyourself.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -129,6 +133,7 @@
 				1500288B74DBDBB388A8176F /* BrowserURLReader.swift */,
 				5240EE8D37D6F21066F0F1EE /* DomainMatcher.swift */,
 				D7D6918C05BFF5A540CDABB7 /* DomainStore.swift */,
+				9CD933CCED3C5C383A156B26 /* OverlayText.swift */,
 				723B668FB7416049D6703444 /* SocialBrowsingMonitor.swift */,
 				BC5EEDA30595E7A6F8D7588A /* SocialTimeCounter.swift */,
 			);
@@ -177,6 +182,7 @@
 			children = (
 				ECC67DB362CF6F58106AADA5 /* DomainMatcherTests.swift */,
 				6008164C57D0CB5E10BB8C49 /* DomainStoreTests.swift */,
+				FA1267FDED50AE761EA66D8A /* OverlayTextTests.swift */,
 				016351036CD6C6DDF42DFAE5 /* SocialBrowsingMonitorTests.swift */,
 				7B6FB8BF506BE08EF3B0A630 /* SocialTimeCounterTests.swift */,
 				39BED1EC73FD63065C9B083A /* SupportedBrowserTests.swift */,
@@ -304,6 +310,7 @@
 				09802CDC0B546C764362A68A /* BrowserURLReader.swift in Sources */,
 				D4CDBCC7BA337DB490B9EF36 /* DomainMatcher.swift in Sources */,
 				87BD9B1DFCA65F3168C35978 /* DomainStore.swift in Sources */,
+				9083E67DC0E963A8EA778181 /* OverlayText.swift in Sources */,
 				50CF3E4CB87B1EF51B1290A7 /* SocialBrowsingMonitor.swift in Sources */,
 				FA46E87859F519332B1A82AB /* SocialTimeCounter.swift in Sources */,
 			);
@@ -315,6 +322,7 @@
 			files = (
 				32AE6980CF5BF8B4EF6CCB06 /* DomainMatcherTests.swift in Sources */,
 				348AECD7F6FFEDE1CB39963A /* DomainStoreTests.swift in Sources */,
+				4A09A0FD85F3B10008DDDF17 /* OverlayTextTests.swift in Sources */,
 				18469C2AE3E4994562EB33CC /* SocialBrowsingMonitorTests.swift in Sources */,
 				56248D5AB8139F00C126D7A5 /* SocialTimeCounterTests.swift in Sources */,
 				2969CB75492A478A3DA8B38E /* SupportedBrowserTests.swift in Sources */,
