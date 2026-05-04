@@ -336,10 +336,6 @@ private struct OverlayCameraView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .stroke(.white.opacity(0.72), lineWidth: 2)
-        }
         .shadow(color: .black.opacity(0.55), radius: 18, x: 0, y: 8)
         .background {
             RoundedRectangle(cornerRadius: 26, style: .continuous)
