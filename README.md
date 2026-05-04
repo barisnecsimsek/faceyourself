@@ -11,6 +11,20 @@ xcodebuild test -scheme Faceyourself -destination 'platform=macOS' CODE_SIGNING_
 
 Open `Faceyourself.xcodeproj` in Xcode to run the app locally.
 
+## Create a DMG
+
+```sh
+./scripts/create-dmg.sh
+```
+
+The DMG is written to `dist/Faceyourself.dmg` with a SHA-256 checksum next to it. By default the script ad-hoc signs the app, which is useful for local testing but not enough for polished public distribution. To sign with a Developer ID certificate, run:
+
+```sh
+SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./scripts/create-dmg.sh
+```
+
+Notarization is still a separate release step.
+
 ## Permissions
 
 The first-run setup window checks:
