@@ -16,12 +16,15 @@ struct SetupView: View {
     private let textSecondary = Color.white.opacity(0.58)
     private let textTertiary = Color.white.opacity(0.42)
     private let accent = Color(red: 0.08, green: 0.58, blue: 0.38)
+    private let warning = Color(red: 1.0, green: 0.68, blue: 0.22)
+    private let danger = Color(red: 1.0, green: 0.28, blue: 0.24)
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     header
+                    verificationCallout
                     permissionsSection
                     appSection
                     domainsSection
@@ -55,25 +58,34 @@ struct SetupView: View {
     }
 
     private var permissionsSection: some View {
-        settingsSection("Permissions") {
-            actionRow(
+        settingsSection(
+            "Required Checks",
+            subtitle: "Faceyourself needs both verified before it can work automatically."
+        ) {
+            permissionRow(
                 title: "Camera",
-                subtitle: model.cameraPermissionStatus.label,
+                description: "Required to show the mirror preview.",
+                statusText: cameraVerificationText,
                 statusTint: cameraStatusTint,
-                buttonTitle: "Request Access",
-                buttonSystemImage: "video.badge.plus"
+                isVerified: isCameraVerified,
+                buttonTitle: "Verify Camera",
+                buttonSystemImage: "video.badge.plus",
+                actionTint: cameraActionTint
             ) {
                 model.actions.requestCameraAccess()
             }
 
             rowDivider
 
-            actionRow(
+            permissionRow(
                 title: "Browser Automation",
-                subtitle: model.automationMessage,
+                description: "Required to detect when you are on a configured social site.",
+                statusText: automationVerificationText,
                 statusTint: automationStatusTint,
-                buttonTitle: "Check",
-                buttonSystemImage: "arrow.clockwise"
+                isVerified: isAutomationVerified,
+                buttonTitle: "Verify Browser",
+                buttonSystemImage: "arrow.clockwise",
+                actionTint: warning
             ) {
                 model.actions.checkAutomation()
             }
@@ -194,12 +206,53 @@ struct SetupView: View {
         }
     }
 
+    private var verificationCallout: some View {
+        let tint = hasCompletedRequiredChecks ? accent : warning
+
+        return HStack(alignment: .center, spacing: 14) {
+            Image(systemName: hasCompletedRequiredChecks ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 38, height: 38)
+                .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(hasCompletedRequiredChecks ? "Setup verified" : "Finish required setup")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(textPrimary)
+
+                Text(verificationCalloutMessage)
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(textSecondary)
+                    .lineLimit(2)
+            }
+
+            Spacer(minLength: 16)
+
+            Text("\(verifiedChecksCount)/2 verified")
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(tint)
+                .textCase(.uppercase)
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(tint.opacity(0.13), in: Capsule())
+        }
+        .padding(14)
+        .background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(tint.opacity(0.24), lineWidth: 1)
+        }
+    }
+
     private func settingsSection<Content: View>(
         _ title: String,
+        subtitle: String? = nil,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionHeader(title: title)
+            sectionHeader(title: title, subtitle: subtitle)
 
             VStack(spacing: 0) {
                 content()
@@ -225,40 +278,68 @@ struct SetupView: View {
         }
     }
 
-    private func actionRow(
+    private func permissionRow(
         title: String,
-        subtitle: String,
+        description: String,
+        statusText: String,
         statusTint: Color,
+        isVerified: Bool,
         buttonTitle: String,
         buttonSystemImage: String,
+        actionTint: Color,
         action: @escaping () -> Void
     ) -> some View {
         HStack(alignment: .center, spacing: 18) {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 7) {
                 Text(title)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(textPrimary)
 
-                HStack(spacing: 7) {
-                    Circle()
-                        .fill(statusTint)
-                        .frame(width: 7, height: 7)
+                Text(description)
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(textSecondary)
 
-                    Text(subtitle)
-                        .font(.system(size: 12, weight: .regular))
-                        .foregroundStyle(textSecondary)
-                        .lineLimit(2)
-                }
+                statusBadge(text: statusText, tint: statusTint)
             }
 
             Spacer(minLength: 18)
 
-            Button(action: action) {
-                Label(buttonTitle, systemImage: buttonSystemImage)
+            if isVerified {
+                verifiedBadge
+            } else {
+                Button(action: action) {
+                    Label(buttonTitle, systemImage: buttonSystemImage)
+                }
+                .buttonStyle(PrimaryButtonStyle(accent: actionTint))
             }
-            .buttonStyle(SecondaryButtonStyle())
         }
         .padding(.vertical, 14)
+    }
+
+    private func statusBadge(text: String, tint: Color) -> some View {
+        HStack(spacing: 7) {
+            Circle()
+                .fill(tint)
+                .frame(width: 7, height: 7)
+
+            Text(text)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(textPrimary.opacity(0.84))
+                .lineLimit(2)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(tint.opacity(0.12), in: Capsule())
+    }
+
+    private var verifiedBadge: some View {
+        Label("Verified", systemImage: "checkmark.circle.fill")
+            .font(.system(size: 13, weight: .medium))
+            .labelStyle(.titleAndIcon)
+            .foregroundStyle(accent)
+            .padding(.horizontal, 12)
+            .frame(height: 36)
+            .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private func toggleRow(
@@ -347,9 +428,9 @@ struct SetupView: View {
         case .authorized:
             return accent
         case .denied, .restricted:
-            return .red
+            return danger
         case .notDetermined:
-            return .orange
+            return warning
         case .unknown:
             return textTertiary
         }
@@ -363,10 +444,51 @@ struct SetupView: View {
         }
 
         if message.contains("needs") || message.contains("failed") || message.contains("permission") {
-            return .orange
+            return warning
         }
 
         return textTertiary
+    }
+
+    private var isCameraVerified: Bool {
+        model.cameraPermissionStatus == .authorized
+    }
+
+    private var isAutomationVerified: Bool {
+        model.automationMessage.lowercased().contains("can read")
+    }
+
+    private var hasCompletedRequiredChecks: Bool {
+        isCameraVerified && isAutomationVerified
+    }
+
+    private var verifiedChecksCount: Int {
+        [isCameraVerified, isAutomationVerified].filter { $0 }.count
+    }
+
+    private var verificationCalloutMessage: String {
+        if hasCompletedRequiredChecks {
+            return "Camera and browser automation are verified. Faceyourself is ready to detect social browsing."
+        }
+
+        return "Verify the two checks below. Camera shows the mirror; browser automation tells Faceyourself when to appear."
+    }
+
+    private var cameraVerificationText: String {
+        isCameraVerified ? "Verified: camera access is allowed" : "Needs verification: \(model.cameraPermissionStatus.label)"
+    }
+
+    private var automationVerificationText: String {
+        isAutomationVerified ? "Verified: \(model.automationMessage)" : "Needs verification: \(model.automationMessage)"
+    }
+
+    private var cameraActionTint: Color {
+        switch model.cameraPermissionStatus {
+        case .denied, .restricted:
+            return danger
+        default:
+            return warning
+        }
     }
 
     private var trimmedNewDomain: String {
