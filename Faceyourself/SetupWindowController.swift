@@ -19,9 +19,9 @@ final class SetupWindowController: NSWindowController {
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
-        window.backgroundColor = NSColor(red: 0.05, green: 0.052, blue: 0.058, alpha: 1)
-        window.setContentSize(NSSize(width: 760, height: 640))
-        window.minSize = NSSize(width: 720, height: 600)
+        window.backgroundColor = NSColor(red: 0.13, green: 0.13, blue: 0.13, alpha: 1)
+        window.setContentSize(NSSize(width: 700, height: 620))
+        window.minSize = NSSize(width: 660, height: 560)
         window.center()
 
         super.init(window: window)
