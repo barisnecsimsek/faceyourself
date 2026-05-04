@@ -7,7 +7,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let appModel = AppModel(domainStore: DomainStore())
 
     private lazy var cameraController = CameraSessionController()
-    private lazy var overlayController = NotchPanelController(cameraController: cameraController)
+    private lazy var socialTimeCounter = SocialTimeCounter()
+    private lazy var overlayController = NotchPanelController(
+        cameraController: cameraController,
+        socialTimeCounter: socialTimeCounter
+    )
     private lazy var browserReader = AppleScriptBrowserURLReader()
     private lazy var monitor = SocialBrowsingMonitor(
         urlReader: browserReader,
@@ -23,7 +27,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         configureActions()
         applyDockIconPreference(activate: false)
-        statusItemController = StatusItemController(model: appModel)
+        statusItemController = StatusItemController(
+            model: appModel,
+            socialTimeCounter: socialTimeCounter
+        )
         configureMonitor()
         configureSystemEventObservers()
         monitor.start()
@@ -51,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             checkAutomation: { [weak self] in self?.checkAutomation() },
             showTestOverlay: { [weak self] in self?.overlayController.show(preferredBounds: nil) },
             hideTestOverlay: { [weak self] in self?.overlayController.hide() },
+            resetSocialCounter: { [weak self] in self?.socialTimeCounter.reset() },
             quit: { NSApp.terminate(nil) }
         )
 

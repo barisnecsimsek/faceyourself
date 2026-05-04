@@ -19,7 +19,7 @@ final class NotchPanelController {
     }
 
     private let cameraController: CameraSessionController
-    private let sessionTimer = OverlaySessionTimer()
+    private let socialTimeCounter: SocialTimeCounter
     private let panelSize = CGSize(width: 360, height: 230)
     private let expandedTopOffset: CGFloat = 78
     private let collapsedTopOffset: CGFloat = 32
@@ -37,8 +37,9 @@ final class NotchPanelController {
     private var animationGeneration = 0
     private var cancellables = Set<AnyCancellable>()
 
-    init(cameraController: CameraSessionController) {
+    init(cameraController: CameraSessionController, socialTimeCounter: SocialTimeCounter) {
         self.cameraController = cameraController
+        self.socialTimeCounter = socialTimeCounter
 
         cameraController.$state
             .receive(on: DispatchQueue.main)
@@ -159,7 +160,7 @@ final class NotchPanelController {
         panel.contentViewController = NSHostingController(
             rootView: OverlayCameraView(
                 cameraController: cameraController,
-                sessionTimer: sessionTimer
+                socialTimeCounter: socialTimeCounter
             )
         )
         panel.contentView?.wantsLayer = true
@@ -174,7 +175,7 @@ final class NotchPanelController {
         animationGeneration += 1
         let generation = animationGeneration
         state = .showing
-        sessionTimer.start()
+        socialTimeCounter.start()
 
         panel.setFrame(frames.collapsed, display: true)
         prepareContentLayer(panel)
@@ -234,7 +235,7 @@ final class NotchPanelController {
             self.prepareContentLayer(panel)
             self.configureContentLayer(panel, scale: self.expandedScale, opacity: 1)
             self.state = .hidden
-            self.sessionTimer.stopAndReset()
+            self.socialTimeCounter.pause()
             self.cameraController.stop()
         }
     }
@@ -415,44 +416,6 @@ final class NotchPanelController {
     private static let repositionTimingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0, 0, 1)
 }
 
-private final class OverlaySessionTimer: ObservableObject {
-    @Published private(set) var elapsedSeconds = 0
-
-    private var startDate: Date?
-    private var timerCancellable: AnyCancellable?
-
-    func start() {
-        guard startDate == nil else {
-            updateElapsedSeconds()
-            return
-        }
-
-        startDate = Date()
-        updateElapsedSeconds()
-        timerCancellable = Timer.publish(every: 1, on: .main, in: .common)
-            .autoconnect()
-            .sink { [weak self] _ in
-                self?.updateElapsedSeconds()
-            }
-    }
-
-    func stopAndReset() {
-        timerCancellable?.cancel()
-        timerCancellable = nil
-        startDate = nil
-        elapsedSeconds = 0
-    }
-
-    private func updateElapsedSeconds() {
-        guard let startDate else {
-            elapsedSeconds = 0
-            return
-        }
-
-        elapsedSeconds = max(0, Int(Date().timeIntervalSince(startDate)))
-    }
-}
-
 private extension CALayer {
     var currentScale: CGSize {
         let xScale = CGFloat(transform.m11)
@@ -492,7 +455,7 @@ private extension NSRect {
 
 private struct OverlayCameraView: View {
     @ObservedObject var cameraController: CameraSessionController
-    @ObservedObject var sessionTimer: OverlaySessionTimer
+    @ObservedObject var socialTimeCounter: SocialTimeCounter
 
     var body: some View {
         ZStack {
@@ -548,7 +511,7 @@ private struct OverlayCameraView: View {
     }
 
     private var formattedElapsedTime: String {
-        let totalSeconds = sessionTimer.elapsedSeconds
+        let totalSeconds = socialTimeCounter.elapsedSeconds
         let hours = totalSeconds / 3_600
         let minutes = (totalSeconds / 60) % 60
         let seconds = totalSeconds % 60

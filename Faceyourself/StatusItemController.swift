@@ -1,12 +1,16 @@
 import AppKit
 import Combine
+import FaceyourselfCore
 
 final class StatusItemController: NSObject, NSMenuDelegate {
     private let model: AppModel
+    private let socialTimeCounter: SocialTimeCounter
     private let statusItem: NSStatusItem
 
     private let pauseItem = NSMenuItem(title: "Pause Detection", action: #selector(togglePause), keyEquivalent: "")
     private let dockIconItem = NSMenuItem(title: "Show in Dock", action: #selector(toggleDockIcon), keyEquivalent: "")
+    private let socialTimeItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let resetSocialTimeItem = NSMenuItem(title: "Reset Counter", action: #selector(resetSocialCounter), keyEquivalent: "")
     private let settingsItem = NSMenuItem(title: "Settings...", action: #selector(openSettings), keyEquivalent: ",")
     private let testOverlayItem = NSMenuItem(title: "Test Camera Overlay", action: #selector(testOverlay), keyEquivalent: "")
     private let hideOverlayItem = NSMenuItem(title: "Hide Camera Overlay", action: #selector(hideOverlay), keyEquivalent: "")
@@ -16,8 +20,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private var cancellables = Set<AnyCancellable>()
 
-    init(model: AppModel) {
+    init(model: AppModel, socialTimeCounter: SocialTimeCounter) {
         self.model = model
+        self.socialTimeCounter = socialTimeCounter
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
 
@@ -41,7 +46,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
 
-        [pauseItem, dockIconItem, settingsItem, testOverlayItem, hideOverlayItem, quitItem].forEach { item in
+        [
+            pauseItem,
+            dockIconItem,
+            resetSocialTimeItem,
+            settingsItem,
+            testOverlayItem,
+            hideOverlayItem,
+            quitItem
+        ].forEach { item in
             item.target = self
         }
 
@@ -50,9 +63,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         statusMessageItem.isEnabled = false
         lastURLItem.isEnabled = false
+        socialTimeItem.isEnabled = false
 
         menu.addItem(pauseItem)
         menu.addItem(dockIconItem)
+        menu.addItem(.separator())
+        menu.addItem(socialTimeItem)
+        menu.addItem(resetSocialTimeItem)
         menu.addItem(.separator())
         menu.addItem(settingsItem)
         menu.addItem(.separator())
@@ -89,6 +106,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             .store(in: &cancellables)
 
         model.$lastObservedURL
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refresh() }
+            .store(in: &cancellables)
+
+        socialTimeCounter.$elapsedSeconds
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.refresh() }
             .store(in: &cancellables)
@@ -129,6 +151,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         pauseItem.state = model.isPaused ? .on : .off
         dockIconItem.state = model.showDockIcon ? .on : .off
         hideOverlayItem.isEnabled = model.isOverlayVisible
+        socialTimeItem.title = "Social Time \(Self.formattedElapsedTime(socialTimeCounter.elapsedSeconds))"
         statusMessageItem.title = model.monitorMessage
 
         if model.lastObservedURL.isEmpty {
@@ -160,8 +183,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         model.actions.hideTestOverlay()
     }
 
+    @objc private func resetSocialCounter() {
+        model.actions.resetSocialCounter()
+    }
+
     @objc private func quit() {
         model.actions.quit()
+    }
+
+    private static func formattedElapsedTime(_ totalSeconds: Int) -> String {
+        let hours = totalSeconds / 3_600
+        let minutes = (totalSeconds / 60) % 60
+        let seconds = totalSeconds % 60
+
+        return String(format: "%02d:%02d:%02d", hours, minutes, seconds)
     }
 }
 

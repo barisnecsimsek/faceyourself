@@ -49,6 +49,7 @@ final class AppModel: ObservableObject {
         var checkAutomation: () -> Void = {}
         var showTestOverlay: () -> Void = {}
         var hideTestOverlay: () -> Void = {}
+        var resetSocialCounter: () -> Void = {}
         var quit: () -> Void = {}
     }
 
