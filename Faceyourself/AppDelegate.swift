@@ -1,0 +1,109 @@
+import AppKit
+import AVFoundation
+import Combine
+import FaceyourselfCore
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let appModel = AppModel(domainStore: DomainStore())
+
+    private lazy var cameraController = CameraSessionController()
+    private lazy var overlayController = NotchPanelController(cameraController: cameraController)
+    private lazy var browserReader = AppleScriptBrowserURLReader()
+    private lazy var monitor = SocialBrowsingMonitor(
+        urlReader: browserReader,
+        domainProvider: { [weak self] in
+            self?.appModel.domainStore.domains ?? DomainMatcher.defaultDomains
+        }
+    )
+
+    private var setupWindowController: SetupWindowController?
+    private var cancellables = Set<AnyCancellable>()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        configureActions()
+        configureMonitor()
+        monitor.start()
+
+        if !appModel.hasSeenSetup {
+            showSetupWindow()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        monitor.stop()
+        overlayController.hide()
+    }
+
+    private func configureActions() {
+        appModel.actions = AppModel.Actions(
+            showSetup: { [weak self] in self?.showSetupWindow() },
+            closeSetup: { [weak self] in self?.setupWindowController?.close() },
+            requestCameraAccess: { [weak self] in self?.requestCameraAccess() },
+            checkAutomation: { [weak self] in self?.checkAutomation() },
+            showTestOverlay: { [weak self] in self?.overlayController.show(preferredBounds: nil) },
+            hideTestOverlay: { [weak self] in self?.overlayController.hide() },
+            quit: { NSApp.terminate(nil) }
+        )
+
+        appModel.$isPaused
+            .removeDuplicates()
+            .sink { [weak self] isPaused in
+                self?.monitor.setPaused(isPaused)
+            }
+            .store(in: &cancellables)
+    }
+
+    private func configureMonitor() {
+        monitor.onDecision = { [weak self] decision in
+            DispatchQueue.main.async {
+                self?.handle(decision)
+            }
+        }
+
+        monitor.onSnapshot = { [weak self] snapshot in
+            DispatchQueue.main.async {
+                self?.appModel.monitorMessage = snapshot.message
+                self?.appModel.lastObservedURL = snapshot.reading.urlString ?? ""
+                self?.appModel.isOverlayVisible = snapshot.isShowing
+            }
+        }
+    }
+
+    private func handle(_ decision: MonitorDecision) {
+        switch decision {
+        case .show(let reading), .refresh(let reading):
+            overlayController.show(preferredBounds: reading.windowBounds)
+        case .hide:
+            overlayController.hide()
+        case .keep:
+            break
+        }
+    }
+
+    private func showSetupWindow() {
+        if setupWindowController == nil {
+            setupWindowController = SetupWindowController(model: appModel)
+        }
+
+        setupWindowController?.show()
+    }
+
+    private func requestCameraAccess() {
+        cameraController.requestAccess { [weak self] status in
+            self?.appModel.cameraPermissionStatus = CameraPermissionStatus(status)
+        }
+    }
+
+    private func checkAutomation() {
+        let reading = browserReader.probeFirstAvailableBrowser()
+
+        if let errorMessage = reading.errorMessage {
+            appModel.automationMessage = "Needs permission or browser support: \(errorMessage)"
+        } else if let browser = reading.browser {
+            appModel.automationMessage = "Automation can read \(browser.displayName)."
+        } else {
+            appModel.automationMessage = "Open Safari, Chrome, Arc, Brave, or Edge, then check again."
+        }
+    }
+}

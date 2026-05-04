@@ -1,0 +1,63 @@
+name: Faceyourself
+options:
+  minimumXcodeGenVersion: 2.44.1
+  createIntermediateGroups: true
+settings:
+  base:
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    SWIFT_VERSION: "5.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+configs:
+  Debug: debug
+  Release: release
+targets:
+  FaceyourselfCore:
+    type: framework
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: FaceyourselfCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.faceyourself.FaceyourselfCore
+        PRODUCT_NAME: FaceyourselfCore
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_TESTABILITY: YES
+  Faceyourself:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: Faceyourself
+    dependencies:
+      - target: FaceyourselfCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.faceyourself.Faceyourself
+        PRODUCT_NAME: Faceyourself
+        INFOPLIST_FILE: Faceyourself/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Faceyourself/Resources/Faceyourself.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: NO
+  FaceyourselfTests:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: FaceyourselfTests
+    dependencies:
+      - target: FaceyourselfCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.faceyourself.FaceyourselfTests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Faceyourself:
+    build:
+      targets:
+        Faceyourself: all
+        FaceyourselfTests: [test]
+    test:
+      targets:
+        - FaceyourselfTests
+      gatherCoverageData: true
