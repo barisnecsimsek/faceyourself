@@ -8,7 +8,7 @@ final class SetupWindowController: NSWindowController {
         )
 
         let window = NSWindow(contentViewController: hostingController)
-        window.title = "Faceyourself Setup"
+        window.title = "Faceyourself Settings"
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.isReleasedWhenClosed = false
         window.setContentSize(NSSize(width: 520, height: 620))

@@ -16,12 +16,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     )
 
+    private var statusItemController: StatusItemController?
     private var setupWindowController: SetupWindowController?
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         configureActions()
+        statusItemController = StatusItemController(model: appModel)
         configureMonitor()
         monitor.start()
 

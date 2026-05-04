@@ -21,11 +21,11 @@
 		824100FB3E8C2E712A53BFBC /* CameraSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 646FC73522E619A4C9EF57DE /* CameraSessionController.swift */; };
 		87BD9B1DFCA65F3168C35978 /* DomainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7D6918C05BFF5A540CDABB7 /* DomainStore.swift */; };
 		984B57B1E71540A567FD0175 /* FaceyourselfCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 12D01AA37F989242A0527B6D /* FaceyourselfCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		AB6316E94FD0E87315FCDEF9 /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E33ED30D1C7D23BD98BD6955 /* MenuBarView.swift */; };
 		B1DAB6FB28221C58B962C481 /* NotchPanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0968C66508D197A095EADE /* NotchPanelController.swift */; };
 		C064975E6B88018AFFFC1F8B /* FaceyourselfCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 12D01AA37F989242A0527B6D /* FaceyourselfCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		D4CDBCC7BA337DB490B9EF36 /* DomainMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5240EE8D37D6F21066F0F1EE /* DomainMatcher.swift */; };
 		DAE943D8782975BC7DD450A1 /* FaceyourselfCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 12D01AA37F989242A0527B6D /* FaceyourselfCore.framework */; };
+		E05B2B786A17170209C1A264 /* StatusItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1A5354DFE44E84E13B6374 /* StatusItemController.swift */; };
 		F999EABC5B7EE9A2D3EA1CEE /* SetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AEC3E8B30B73BBDE9FEA16 /* SetupView.swift */; };
 		FA901D749F25B6C63A59900F /* CameraPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F467588FBA750923F4681F3A /* CameraPreviewView.swift */; };
 /* End PBXBuildFile section */
@@ -81,6 +81,7 @@
 		39BED1EC73FD63065C9B083A /* SupportedBrowserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupportedBrowserTests.swift; sourceTree = "<group>"; };
 		3ADF072B08FB122D5CC67CA4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		5240EE8D37D6F21066F0F1EE /* DomainMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainMatcher.swift; sourceTree = "<group>"; };
+		5C1A5354DFE44E84E13B6374 /* StatusItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusItemController.swift; sourceTree = "<group>"; };
 		6008164C57D0CB5E10BB8C49 /* DomainStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainStoreTests.swift; sourceTree = "<group>"; };
 		633F103D1C6D1049D89BD42E /* Faceyourself.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Faceyourself.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		646FC73522E619A4C9EF57DE /* CameraSessionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSessionController.swift; sourceTree = "<group>"; };
@@ -89,7 +90,6 @@
 		C93F494A488C7F152763DF53 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		D7D6918C05BFF5A540CDABB7 /* DomainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainStore.swift; sourceTree = "<group>"; };
 		DF67B4DF2326474F817448BA /* SetupWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupWindowController.swift; sourceTree = "<group>"; };
-		E33ED30D1C7D23BD98BD6955 /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
 		ECC67DB362CF6F58106AADA5 /* DomainMatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainMatcherTests.swift; sourceTree = "<group>"; };
 		F467588FBA750923F4681F3A /* CameraPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreviewView.swift; sourceTree = "<group>"; };
 		F5AEC3E8B30B73BBDE9FEA16 /* SetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupView.swift; sourceTree = "<group>"; };
@@ -146,10 +146,10 @@
 				F467588FBA750923F4681F3A /* CameraPreviewView.swift */,
 				646FC73522E619A4C9EF57DE /* CameraSessionController.swift */,
 				2A475EBD87C4DCA356C22F01 /* FaceyourselfApp.swift */,
-				E33ED30D1C7D23BD98BD6955 /* MenuBarView.swift */,
 				FA0968C66508D197A095EADE /* NotchPanelController.swift */,
 				F5AEC3E8B30B73BBDE9FEA16 /* SetupView.swift */,
 				DF67B4DF2326474F817448BA /* SetupWindowController.swift */,
+				5C1A5354DFE44E84E13B6374 /* StatusItemController.swift */,
 				BE28C66FA43C3A62771AD476 /* Resources */,
 			);
 			path = Faceyourself;
@@ -307,10 +307,10 @@
 				FA901D749F25B6C63A59900F /* CameraPreviewView.swift in Sources */,
 				824100FB3E8C2E712A53BFBC /* CameraSessionController.swift in Sources */,
 				54DADAE99A269A79B90CF3BF /* FaceyourselfApp.swift in Sources */,
-				AB6316E94FD0E87315FCDEF9 /* MenuBarView.swift in Sources */,
 				B1DAB6FB28221C58B962C481 /* NotchPanelController.swift in Sources */,
 				F999EABC5B7EE9A2D3EA1CEE /* SetupView.swift in Sources */,
 				504635D77E7FA2937A3FDE1E /* SetupWindowController.swift in Sources */,
+				E05B2B786A17170209C1A264 /* StatusItemController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

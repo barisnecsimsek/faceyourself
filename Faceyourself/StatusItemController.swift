@@ -1,0 +1,165 @@
+import AppKit
+import Combine
+
+final class StatusItemController: NSObject, NSMenuDelegate {
+    private let model: AppModel
+    private let statusItem: NSStatusItem
+
+    private let pauseItem = NSMenuItem(title: "Pause Detection", action: #selector(togglePause), keyEquivalent: "")
+    private let settingsItem = NSMenuItem(title: "Settings...", action: #selector(openSettings), keyEquivalent: ",")
+    private let testOverlayItem = NSMenuItem(title: "Test Camera Overlay", action: #selector(testOverlay), keyEquivalent: "")
+    private let hideOverlayItem = NSMenuItem(title: "Hide Camera Overlay", action: #selector(hideOverlay), keyEquivalent: "")
+    private let statusMessageItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let lastURLItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let quitItem = NSMenuItem(title: "Quit Faceyourself", action: #selector(quit), keyEquivalent: "q")
+
+    private var cancellables = Set<AnyCancellable>()
+
+    init(model: AppModel) {
+        self.model = model
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        super.init()
+
+        configureStatusButton()
+        configureMenu()
+        bindModel()
+        refresh()
+    }
+
+    private func configureStatusButton() {
+        guard let button = statusItem.button else {
+            return
+        }
+
+        button.title = "Faceyourself"
+        button.imagePosition = .imageLeading
+        button.toolTip = "Faceyourself"
+    }
+
+    private func configureMenu() {
+        let menu = NSMenu()
+        menu.delegate = self
+
+        [pauseItem, settingsItem, testOverlayItem, hideOverlayItem, quitItem].forEach { item in
+            item.target = self
+        }
+
+        settingsItem.keyEquivalentModifierMask = [.command]
+        quitItem.keyEquivalentModifierMask = [.command]
+
+        statusMessageItem.isEnabled = false
+        lastURLItem.isEnabled = false
+
+        menu.addItem(pauseItem)
+        menu.addItem(.separator())
+        menu.addItem(settingsItem)
+        menu.addItem(.separator())
+        menu.addItem(testOverlayItem)
+        menu.addItem(hideOverlayItem)
+        menu.addItem(.separator())
+        menu.addItem(statusMessageItem)
+        menu.addItem(lastURLItem)
+        menu.addItem(.separator())
+        menu.addItem(quitItem)
+
+        statusItem.menu = menu
+    }
+
+    private func bindModel() {
+        model.$isPaused
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refresh() }
+            .store(in: &cancellables)
+
+        model.$isOverlayVisible
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refresh() }
+            .store(in: &cancellables)
+
+        model.$monitorMessage
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refresh() }
+            .store(in: &cancellables)
+
+        model.$lastObservedURL
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refresh() }
+            .store(in: &cancellables)
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        refresh()
+    }
+
+    private func refresh() {
+        refreshStatusButton()
+        refreshMenuItems()
+    }
+
+    private func refreshStatusButton() {
+        guard let button = statusItem.button else {
+            return
+        }
+
+        let symbolName: String
+        let accessibilityDescription: String
+
+        if model.isPaused {
+            symbolName = "eye.slash"
+            accessibilityDescription = "Faceyourself paused"
+        } else if model.isOverlayVisible {
+            symbolName = "video.fill"
+            accessibilityDescription = "Faceyourself camera overlay visible"
+        } else {
+            symbolName = "camera.viewfinder"
+            accessibilityDescription = "Faceyourself running"
+        }
+
+        button.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: accessibilityDescription)
+    }
+
+    private func refreshMenuItems() {
+        pauseItem.state = model.isPaused ? .on : .off
+        hideOverlayItem.isEnabled = model.isOverlayVisible
+        statusMessageItem.title = model.monitorMessage
+
+        if model.lastObservedURL.isEmpty {
+            lastURLItem.isHidden = true
+            lastURLItem.title = ""
+        } else {
+            lastURLItem.isHidden = false
+            lastURLItem.title = model.lastObservedURL.truncatedMiddle(maxLength: 72)
+        }
+    }
+
+    @objc private func togglePause() {
+        model.isPaused.toggle()
+    }
+
+    @objc private func openSettings() {
+        model.actions.showSetup()
+    }
+
+    @objc private func testOverlay() {
+        model.actions.showTestOverlay()
+    }
+
+    @objc private func hideOverlay() {
+        model.actions.hideTestOverlay()
+    }
+
+    @objc private func quit() {
+        model.actions.quit()
+    }
+}
+
+private extension String {
+    func truncatedMiddle(maxLength: Int) -> String {
+        guard count > maxLength, maxLength > 3 else {
+            return self
+        }
+
+        let sideLength = (maxLength - 3) / 2
+        return "\(prefix(sideLength))...\(suffix(sideLength))"
+    }
+}
