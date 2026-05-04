@@ -76,6 +76,10 @@ final class CameraSessionController: ObservableObject {
     }
 
     func start() {
+        guard state != .requestingPermission, state != .starting, state != .running else {
+            return
+        }
+
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .notDetermined:
             requestAccess { [weak self] status in

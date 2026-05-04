@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import Combine
 import FaceyourselfCore
 import QuartzCore
 import SwiftUI
@@ -20,19 +21,29 @@ final class NotchPanelController {
     private let cameraController: CameraSessionController
     private let panelSize = CGSize(width: 360, height: 230)
     private let expandedTopOffset: CGFloat = 78
-    private let collapsedCenterTopOffset: CGFloat = 34
-    private let collapsedScale: CGFloat = 0.18
-    private let showDuration: TimeInterval = 0.36
-    private let hideDuration: TimeInterval = 0.24
+    private let collapsedTopOffset: CGFloat = 32
+    private let collapsedScale = CGSize(width: 0.16, height: 0.06)
+    private let expandedScale = CGSize(width: 1, height: 1)
+    private let showDuration: TimeInterval = 0.42
+    private let hideDuration: TimeInterval = 0.3
     private let repositionDuration: TimeInterval = 0.18
 
     private var panel: NSPanel?
     private var state: VisibilityState = .hidden
     private var latestFrames: OverlayFrames?
+    private var pendingShowFrames: OverlayFrames?
     private var animationGeneration = 0
+    private var cancellables = Set<AnyCancellable>()
 
     init(cameraController: CameraSessionController) {
         self.cameraController = cameraController
+
+        cameraController.$state
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] cameraState in
+                self?.handleCameraState(cameraState)
+            }
+            .store(in: &cancellables)
     }
 
     func show(preferredBounds: BrowserWindowBounds?) {
@@ -42,7 +53,16 @@ final class NotchPanelController {
         cameraController.start()
 
         switch state {
-        case .hidden, .hiding:
+        case .hidden:
+            guard cameraController.state.isReadyForOverlayDisplay else {
+                pendingShowFrames = frames
+                return
+            }
+
+            pendingShowFrames = nil
+            beginShowAnimation(panel, frames: frames)
+        case .hiding:
+            pendingShowFrames = nil
             beginShowAnimation(panel, frames: frames)
         case .showing:
             break
@@ -53,16 +73,32 @@ final class NotchPanelController {
 
     func hide() {
         guard let panel else {
+            pendingShowFrames = nil
             cameraController.stop()
             return
         }
 
+        pendingShowFrames = nil
+
         guard state != .hidden, state != .hiding else {
+            if state == .hidden {
+                cameraController.stop()
+            }
+
             return
         }
 
         let frames = latestFrames ?? overlayFrames(preferredBounds: nil)
         beginHideAnimation(panel, frames: frames)
+    }
+
+    private func handleCameraState(_ cameraState: CameraSessionState) {
+        guard let frames = pendingShowFrames, cameraState.isReadyForOverlayDisplay else {
+            return
+        }
+
+        pendingShowFrames = nil
+        beginShowAnimation(makePanelIfNeeded(), frames: frames)
     }
 
     private func makePanelIfNeeded() -> NSPanel {
@@ -107,11 +143,12 @@ final class NotchPanelController {
         state = .showing
 
         panel.setFrame(frames.collapsed, display: true)
+        prepareContentLayer(panel)
         configureContentLayer(panel, scale: collapsedScale, opacity: 0)
         panel.orderFrontRegardless()
         animateContentLayer(
             panel,
-            toScale: 1,
+            toScale: expandedScale,
             toOpacity: 1,
             duration: showDuration,
             timingFunction: Self.expandingTimingFunction
@@ -129,7 +166,8 @@ final class NotchPanelController {
 
             self.state = .visible
             panel.setFrame(frames.expanded, display: true)
-            self.configureContentLayer(panel, scale: 1, opacity: 1)
+            self.prepareContentLayer(panel)
+            self.configureContentLayer(panel, scale: self.expandedScale, opacity: 1)
         }
     }
 
@@ -138,6 +176,7 @@ final class NotchPanelController {
         let generation = animationGeneration
         state = .hiding
 
+        prepareContentLayer(panel)
         animateContentLayer(
             panel,
             toScale: collapsedScale,
@@ -158,7 +197,8 @@ final class NotchPanelController {
 
             panel.orderOut(nil)
             panel.setFrame(frames.expanded, display: false)
-            self.configureContentLayer(panel, scale: 1, opacity: 1)
+            self.prepareContentLayer(panel)
+            self.configureContentLayer(panel, scale: self.expandedScale, opacity: 1)
             self.state = .hidden
             self.cameraController.stop()
         }
@@ -197,20 +237,41 @@ final class NotchPanelController {
         }
     }
 
-    private func configureContentLayer(_ panel: NSPanel, scale: CGFloat, opacity: Float) {
+    private func prepareContentLayer(_ panel: NSPanel) {
+        guard let contentView = panel.contentView, let layer = contentView.layer else {
+            return
+        }
+
+        contentView.layoutSubtreeIfNeeded()
+
+        let preservedFrame = layer.frame
+        let topAnchorY: CGFloat = contentView.isFlipped ? 0 : 1
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.anchorPoint = CGPoint(x: 0.5, y: topAnchorY)
+        layer.frame = preservedFrame
+        layer.backgroundColor = NSColor.clear.cgColor
+        CATransaction.commit()
+    }
+
+    private func configureContentLayer(_ panel: NSPanel, scale: CGSize, opacity: Float) {
         guard let layer = panel.contentView?.layer else {
             return
         }
 
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         layer.removeAnimation(forKey: Self.scaleAnimationKey)
         layer.removeAnimation(forKey: Self.opacityAnimationKey)
-        layer.transform = CATransform3DMakeScale(scale, scale, 1)
+        layer.transform = CATransform3DMakeScale(scale.width, scale.height, 1)
         layer.opacity = opacity
+        CATransaction.commit()
     }
 
     private func animateContentLayer(
         _ panel: NSPanel,
-        toScale: CGFloat,
+        toScale: CGSize,
         toOpacity: Float,
         duration: TimeInterval,
         timingFunction: CAMediaTimingFunction
@@ -223,8 +284,8 @@ final class NotchPanelController {
         let fromOpacity = layer.presentation()?.opacity ?? layer.opacity
 
         let scaleAnimation = CABasicAnimation(keyPath: "transform")
-        scaleAnimation.fromValue = CATransform3DMakeScale(fromScale, fromScale, 1)
-        scaleAnimation.toValue = CATransform3DMakeScale(toScale, toScale, 1)
+        scaleAnimation.fromValue = CATransform3DMakeScale(fromScale.width, fromScale.height, 1)
+        scaleAnimation.toValue = CATransform3DMakeScale(toScale.width, toScale.height, 1)
         scaleAnimation.duration = duration
         scaleAnimation.timingFunction = timingFunction
 
@@ -234,7 +295,7 @@ final class NotchPanelController {
         opacityAnimation.duration = duration
         opacityAnimation.timingFunction = timingFunction
 
-        layer.transform = CATransform3DMakeScale(toScale, toScale, 1)
+        layer.transform = CATransform3DMakeScale(toScale.width, toScale.height, 1)
         layer.opacity = toOpacity
         layer.add(scaleAnimation, forKey: Self.scaleAnimationKey)
         layer.add(opacityAnimation, forKey: Self.opacityAnimationKey)
@@ -250,13 +311,10 @@ final class NotchPanelController {
         let x = screen.frame.midX - panelSize.width / 2
         let y = screen.frame.maxY - panelSize.height - expandedTopOffset
         let expanded = NSRect(x: x, y: y, width: panelSize.width, height: panelSize.height)
-        let collapsedCenter = CGPoint(
-            x: expanded.midX,
-            y: screen.frame.maxY - collapsedCenterTopOffset
-        )
+        let collapsedTopY = screen.frame.maxY - collapsedTopOffset
         let collapsed = NSRect(
-            x: collapsedCenter.x - panelSize.width / 2,
-            y: collapsedCenter.y - panelSize.height / 2,
+            x: x,
+            y: collapsedTopY - panelSize.height,
             width: panelSize.width,
             height: panelSize.height
         )
@@ -297,11 +355,30 @@ final class NotchPanelController {
 }
 
 private extension CALayer {
-    var currentScale: CGFloat {
+    var currentScale: CGSize {
         let xScale = CGFloat(transform.m11)
         let ySkew = CGFloat(transform.m12)
-        let scale = sqrt((xScale * xScale) + (ySkew * ySkew))
-        return scale.isFinite && scale > 0 ? scale : 1
+        let x = sqrt((xScale * xScale) + (ySkew * ySkew))
+
+        let xSkew = CGFloat(transform.m21)
+        let yScale = CGFloat(transform.m22)
+        let y = sqrt((xSkew * xSkew) + (yScale * yScale))
+
+        return CGSize(
+            width: x.isFinite && x > 0 ? x : 1,
+            height: y.isFinite && y > 0 ? y : 1
+        )
+    }
+}
+
+private extension CameraSessionState {
+    var isReadyForOverlayDisplay: Bool {
+        switch self {
+        case .running, .denied, .restricted, .unavailable, .failed:
+            return true
+        case .idle, .requestingPermission, .starting:
+            return false
+        }
     }
 }
 
