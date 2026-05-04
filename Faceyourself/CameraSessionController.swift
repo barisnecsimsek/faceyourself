@@ -40,6 +40,7 @@ final class CameraSessionController: ObservableObject {
 
     private let sessionQueue = DispatchQueue(label: "com.faceyourself.camera.session")
     private var isConfigured = false
+    private var notificationObservers: [NSObjectProtocol] = []
 
     init() {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -54,6 +55,12 @@ final class CameraSessionController: ObservableObject {
         @unknown default:
             state = .failed("Unknown camera permission state")
         }
+
+        observeCaptureHardwareChanges()
+    }
+
+    deinit {
+        notificationObservers.forEach(NotificationCenter.default.removeObserver)
     }
 
     func requestAccess(completion: @escaping (AVAuthorizationStatus) -> Void) {
@@ -147,6 +154,41 @@ final class CameraSessionController: ObservableObject {
         }
     }
 
+    func rebuildForCurrentHardware() {
+        let shouldRestart = state == .running || state == .starting
+
+        if shouldRestart {
+            state = .starting
+        }
+
+        sessionQueue.async { [weak self] in
+            guard let self else {
+                return
+            }
+
+            if self.session.isRunning {
+                self.session.stopRunning()
+            }
+
+            self.session.beginConfiguration()
+            self.session.inputs.forEach { input in
+                self.session.removeInput(input)
+            }
+            self.isConfigured = false
+            self.session.commitConfiguration()
+
+            DispatchQueue.main.async {
+                if shouldRestart {
+                    self.start()
+                } else if AVCaptureDevice.authorizationStatus(for: .video) == .authorized,
+                          self.state != .starting,
+                          self.state != .running {
+                    self.state = .idle
+                }
+            }
+        }
+    }
+
     private func configureIfNeeded() -> Bool {
         guard !isConfigured else {
             return true
@@ -171,6 +213,30 @@ final class CameraSessionController: ObservableObject {
         session.addInput(input)
         isConfigured = true
         return true
+    }
+
+    private func observeCaptureHardwareChanges() {
+        let center = NotificationCenter.default
+
+        notificationObservers.append(
+            center.addObserver(
+                forName: AVCaptureDevice.wasDisconnectedNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.rebuildForCurrentHardware()
+            }
+        )
+
+        notificationObservers.append(
+            center.addObserver(
+                forName: AVCaptureSession.runtimeErrorNotification,
+                object: session,
+                queue: .main
+            ) { [weak self] _ in
+                self?.rebuildForCurrentHardware()
+            }
+        )
     }
 
     private func updateState(for status: AVAuthorizationStatus) {

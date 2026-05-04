@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyDockIconPreference(activate: false)
         statusItemController = StatusItemController(model: appModel)
         configureMonitor()
+        configureSystemEventObservers()
         monitor.start()
 
         if !appModel.hasSeenSetup || appModel.showDockIcon {
@@ -69,6 +70,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &cancellables)
     }
 
+    private func configureSystemEventObservers() {
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.recoverFromScreenEnvironmentChange()
+            }
+            .store(in: &cancellables)
+
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.recoverFromScreenEnvironmentChange()
+            }
+            .store(in: &cancellables)
+
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidWakeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.recoverFromScreenEnvironmentChange()
+            }
+            .store(in: &cancellables)
+    }
+
     private func configureMonitor() {
         monitor.onDecision = { [weak self] decision in
             DispatchQueue.main.async {
@@ -94,6 +118,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .keep:
             break
         }
+    }
+
+    private func recoverFromScreenEnvironmentChange() {
+        cameraController.rebuildForCurrentHardware()
+        overlayController.screenConfigurationDidChange()
+        monitor.poll()
     }
 
     private func showSetupWindow() {

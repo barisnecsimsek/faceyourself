@@ -33,6 +33,7 @@ final class NotchPanelController {
     private var state: VisibilityState = .hidden
     private var latestFrames: OverlayFrames?
     private var pendingShowFrames: OverlayFrames?
+    private var lastPreferredBounds: BrowserWindowBounds?
     private var animationGeneration = 0
     private var cancellables = Set<AnyCancellable>()
 
@@ -49,6 +50,7 @@ final class NotchPanelController {
 
     func show(preferredBounds: BrowserWindowBounds?) {
         let panel = makePanelIfNeeded()
+        lastPreferredBounds = preferredBounds
         let frames = overlayFrames(preferredBounds: preferredBounds)
         latestFrames = frames
         cameraController.start()
@@ -91,6 +93,33 @@ final class NotchPanelController {
 
         let frames = latestFrames ?? overlayFrames(preferredBounds: nil)
         beginHideAnimation(panel, frames: frames)
+    }
+
+    func screenConfigurationDidChange() {
+        let frames = overlayFrames(preferredBounds: lastPreferredBounds)
+        latestFrames = frames
+
+        if pendingShowFrames != nil {
+            pendingShowFrames = frames
+        }
+
+        guard let panel else {
+            return
+        }
+
+        switch state {
+        case .hidden:
+            panel.setFrame(frames.expanded, display: false)
+        case .showing, .visible:
+            animationGeneration += 1
+            panel.orderFrontRegardless()
+            panel.setFrame(frames.expanded, display: true)
+            prepareContentLayer(panel)
+            configureContentLayer(panel, scale: expandedScale, opacity: 1)
+            state = .visible
+        case .hiding:
+            panel.setFrame(frames.collapsed, display: true)
+        }
     }
 
     private func handleCameraState(_ cameraState: CameraSessionState) {
@@ -314,10 +343,22 @@ final class NotchPanelController {
             return OverlayFrames(expanded: fallbackFrame, collapsed: fallbackFrame)
         }
 
-        let x = screen.frame.midX - panelSize.width / 2
-        let y = screen.frame.maxY - panelSize.height - expandedTopOffset
+        let x = clamped(
+            screen.frame.midX - panelSize.width / 2,
+            min: screen.frame.minX,
+            max: screen.frame.maxX - panelSize.width
+        )
+        let y = clamped(
+            screen.frame.maxY - panelSize.height - expandedTopOffset,
+            min: screen.frame.minY,
+            max: screen.frame.maxY - panelSize.height
+        )
         let expanded = NSRect(x: x, y: y, width: panelSize.width, height: panelSize.height)
-        let collapsedTopY = screen.frame.maxY - collapsedTopOffset
+        let collapsedTopY = clamped(
+            screen.frame.maxY - collapsedTopOffset,
+            min: screen.frame.minY + panelSize.height,
+            max: screen.frame.maxY
+        )
         let collapsed = NSRect(
             x: x,
             y: collapsedTopY - panelSize.height,
@@ -340,8 +381,14 @@ final class NotchPanelController {
         )
         let cocoaPoint = CGPoint(x: topLeftCenter.x, y: maxY - topLeftCenter.y)
 
-        return NSScreen.screens.first { screen in
+        if let screen = NSScreen.screens.first(where: { screen in
             screen.frame.contains(cocoaPoint)
+        }) {
+            return screen
+        }
+
+        return NSScreen.screens.first { screen in
+            screen.frame.contains(topLeftCenter)
         }
     }
 
@@ -350,6 +397,14 @@ final class NotchPanelController {
         return NSScreen.screens.first { screen in
             screen.frame.contains(mouseLocation)
         }
+    }
+
+    private func clamped(_ value: CGFloat, min: CGFloat, max: CGFloat) -> CGFloat {
+        guard min <= max else {
+            return min
+        }
+
+        return Swift.max(min, Swift.min(value, max))
     }
 
     private static let scaleAnimationKey = "faceyourself.overlay.scale"
