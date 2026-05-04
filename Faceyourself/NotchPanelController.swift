@@ -19,6 +19,7 @@ final class NotchPanelController {
     }
 
     private let cameraController: CameraSessionController
+    private let sessionTimer = OverlaySessionTimer()
     private let panelSize = CGSize(width: 360, height: 230)
     private let expandedTopOffset: CGFloat = 78
     private let collapsedTopOffset: CGFloat = 32
@@ -127,7 +128,10 @@ final class NotchPanelController {
             .ignoresCycle
         ]
         panel.contentViewController = NSHostingController(
-            rootView: OverlayCameraView(cameraController: cameraController)
+            rootView: OverlayCameraView(
+                cameraController: cameraController,
+                sessionTimer: sessionTimer
+            )
         )
         panel.contentView?.wantsLayer = true
         panel.contentView?.layer?.allowsEdgeAntialiasing = true
@@ -141,6 +145,7 @@ final class NotchPanelController {
         animationGeneration += 1
         let generation = animationGeneration
         state = .showing
+        sessionTimer.start()
 
         panel.setFrame(frames.collapsed, display: true)
         prepareContentLayer(panel)
@@ -200,6 +205,7 @@ final class NotchPanelController {
             self.prepareContentLayer(panel)
             self.configureContentLayer(panel, scale: self.expandedScale, opacity: 1)
             self.state = .hidden
+            self.sessionTimer.stopAndReset()
             self.cameraController.stop()
         }
     }
@@ -354,6 +360,44 @@ final class NotchPanelController {
     private static let repositionTimingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0, 0, 1)
 }
 
+private final class OverlaySessionTimer: ObservableObject {
+    @Published private(set) var elapsedSeconds = 0
+
+    private var startDate: Date?
+    private var timerCancellable: AnyCancellable?
+
+    func start() {
+        guard startDate == nil else {
+            updateElapsedSeconds()
+            return
+        }
+
+        startDate = Date()
+        updateElapsedSeconds()
+        timerCancellable = Timer.publish(every: 1, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                self?.updateElapsedSeconds()
+            }
+    }
+
+    func stopAndReset() {
+        timerCancellable?.cancel()
+        timerCancellable = nil
+        startDate = nil
+        elapsedSeconds = 0
+    }
+
+    private func updateElapsedSeconds() {
+        guard let startDate else {
+            elapsedSeconds = 0
+            return
+        }
+
+        elapsedSeconds = max(0, Int(Date().timeIntervalSince(startDate)))
+    }
+}
+
 private extension CALayer {
     var currentScale: CGSize {
         let xScale = CGFloat(transform.m11)
@@ -393,11 +437,14 @@ private extension NSRect {
 
 private struct OverlayCameraView: View {
     @ObservedObject var cameraController: CameraSessionController
+    @ObservedObject var sessionTimer: OverlaySessionTimer
 
     var body: some View {
         ZStack {
             CameraPreviewView(session: cameraController.session)
                 .scaleEffect(x: -1, y: 1)
+
+            timerOverlay
 
             if let message = cameraController.state.overlayMessage {
                 VStack(spacing: 10) {
@@ -416,5 +463,41 @@ private struct OverlayCameraView: View {
         .frame(width: 360, height: 230)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: .black.opacity(0.32), radius: 14, x: 0, y: 7)
+    }
+
+    private var timerOverlay: some View {
+        VStack {
+            Spacer()
+
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black.opacity(0.34), location: 0.42),
+                    .init(color: .black.opacity(0.7), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 86)
+            .overlay(alignment: .bottom) {
+                Text(formattedElapsedTime)
+                    .font(.system(size: 34, weight: .light, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.96))
+                    .shadow(color: .black.opacity(0.42), radius: 5, x: 0, y: 2)
+                    .padding(.bottom, 18)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .allowsHitTesting(false)
+    }
+
+    private var formattedElapsedTime: String {
+        let totalSeconds = sessionTimer.elapsedSeconds
+        let hours = totalSeconds / 3_600
+        let minutes = (totalSeconds / 60) % 60
+        let seconds = totalSeconds % 60
+
+        return String(format: "%02d:%02d:%02d", hours, minutes, seconds)
     }
 }
