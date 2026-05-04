@@ -23,7 +23,42 @@ The DMG is written to `dist/Faceyourself.dmg` with a SHA-256 checksum next to it
 SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./scripts/create-dmg.sh
 ```
 
-Notarization is still a separate release step.
+## Create a Notarized DMG
+
+For a DMG that other people can open without Gatekeeper blocking it, you need a paid Apple Developer account, a `Developer ID Application` certificate installed in your login keychain, and a saved `notarytool` keychain profile.
+
+Check whether the Developer ID certificate is already installed:
+
+```sh
+security find-identity -v -p codesigning | grep "Developer ID Application"
+```
+
+If it is missing, create it in Xcode:
+
+1. Open Xcode.
+2. Go to Xcode -> Settings -> Accounts.
+3. Select your Apple Developer team.
+4. Click Manage Certificates.
+5. Click `+` and choose `Developer ID Application`.
+
+Then store notarization credentials in the macOS Keychain. The profile name below matches the script default:
+
+```sh
+xcrun notarytool store-credentials "faceyourself-notary"
+```
+
+When prompted, enter your Apple ID, Team ID, and an app-specific password from appleid.apple.com.
+
+Build, sign, notarize, staple, and verify the release DMG:
+
+```sh
+SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+NOTARIZE=1 \
+NOTARY_PROFILE="faceyourself-notary" \
+./scripts/create-dmg.sh
+```
+
+The notarized DMG is written to `dist/Faceyourself.dmg`. Send that file to testers.
 
 ## Permissions
 
