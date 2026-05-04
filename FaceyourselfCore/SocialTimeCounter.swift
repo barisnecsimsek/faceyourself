@@ -48,7 +48,6 @@ public final class SocialTimeCounter: ObservableObject {
 
     public func pause() {
         guard activeStartDate != nil else {
-            persist(elapsedSeconds)
             return
         }
 
@@ -58,7 +57,6 @@ public final class SocialTimeCounter: ObservableObject {
 
         timerCancellable?.cancel()
         timerCancellable = nil
-        persist(committedElapsedSeconds)
     }
 
     public func reset() {
