@@ -10,6 +10,7 @@ enum CameraSessionState: Equatable {
     case denied
     case restricted
     case unavailable
+    case waitingForCamera(String)
     case failed(String)
 
     var overlayMessage: String? {
@@ -28,6 +29,8 @@ enum CameraSessionState: Equatable {
             return "Camera access is restricted"
         case .unavailable:
             return "No camera found"
+        case .waitingForCamera(let message):
+            return message
         case .failed(let message):
             return message
         }
@@ -39,7 +42,13 @@ final class CameraSessionController: ObservableObject {
     @Published private(set) var state: CameraSessionState
 
     private let sessionQueue = DispatchQueue(label: "com.faceyourself.camera.session")
+    private let startTimeout: TimeInterval = 4
+    private let retryInterval: TimeInterval = 2.5
+
     private var isConfigured = false
+    private var wantsRunning = false
+    private var startAttemptID = 0
+    private var retryTimer: Timer?
     private var notificationObservers: [NSObjectProtocol] = []
 
     init() {
@@ -83,7 +92,14 @@ final class CameraSessionController: ObservableObject {
     }
 
     func start() {
+        wantsRunning = true
+
         guard state != .requestingPermission, state != .starting, state != .running else {
+            return
+        }
+
+        if case .waitingForCamera = state {
+            scheduleRetryTimer()
             return
         }
 
@@ -98,45 +114,21 @@ final class CameraSessionController: ObservableObject {
             }
             return
         case .authorized:
-            state = .starting
+            beginCaptureStart()
         case .denied:
             state = .denied
-            return
         case .restricted:
             state = .restricted
-            return
         @unknown default:
             state = .failed("Unknown camera permission state")
-            return
-        }
-
-        sessionQueue.async { [weak self] in
-            guard let self else {
-                return
-            }
-
-            guard self.configureIfNeeded() else {
-                DispatchQueue.main.async {
-                    self.state = .unavailable
-                }
-                return
-            }
-
-            guard !self.session.isRunning else {
-                DispatchQueue.main.async {
-                    self.state = .running
-                }
-                return
-            }
-
-            self.session.startRunning()
-            DispatchQueue.main.async {
-                self.state = self.session.isRunning ? .running : .failed("Camera did not start")
-            }
         }
     }
 
     func stop() {
+        wantsRunning = false
+        startAttemptID += 1
+        cancelRetryTimer()
+
         sessionQueue.async { [weak self] in
             guard let self else {
                 return
@@ -154,12 +146,17 @@ final class CameraSessionController: ObservableObject {
         }
     }
 
-    func rebuildForCurrentHardware() {
-        let shouldRestart = state == .running || state == .starting
+    func rebuildForCurrentHardware(restartIfWanted: Bool = false) {
+        let shouldRestart = wantsRunning
+            && (restartIfWanted || state == .running || state == .starting || state.isWaitingForCamera)
 
         if shouldRestart {
             state = .starting
         }
+
+        startAttemptID += 1
+        let rebuildAttemptID = startAttemptID
+        cancelRetryTimer()
 
         sessionQueue.async { [weak self] in
             guard let self else {
@@ -178,15 +175,124 @@ final class CameraSessionController: ObservableObject {
             self.session.commitConfiguration()
 
             DispatchQueue.main.async {
+                guard self.startAttemptID == rebuildAttemptID else {
+                    return
+                }
+
                 if shouldRestart {
-                    self.start()
+                    self.beginCaptureStart()
                 } else if AVCaptureDevice.authorizationStatus(for: .video) == .authorized,
+                          !self.wantsRunning,
                           self.state != .starting,
                           self.state != .running {
                     self.state = .idle
                 }
             }
         }
+    }
+
+    private func beginCaptureStart() {
+        cancelRetryTimer()
+        startAttemptID += 1
+        let attemptID = startAttemptID
+        state = .starting
+        scheduleStartTimeout(for: attemptID)
+
+        sessionQueue.async { [weak self] in
+            guard let self else {
+                return
+            }
+
+            guard self.configureIfNeeded() else {
+                DispatchQueue.main.async {
+                    guard self.wantsRunning, self.startAttemptID == attemptID else {
+                        return
+                    }
+
+                    self.state = .unavailable
+                }
+                return
+            }
+
+            guard !self.session.isRunning else {
+                DispatchQueue.main.async {
+                    guard self.wantsRunning, self.startAttemptID == attemptID else {
+                        return
+                    }
+
+                    self.state = .running
+                }
+                return
+            }
+
+            self.session.startRunning()
+            DispatchQueue.main.async {
+                guard self.wantsRunning, self.startAttemptID == attemptID else {
+                    return
+                }
+
+                if self.session.isRunning {
+                    self.state = .running
+                } else {
+                    self.enterWaitingForCamera("Camera is currently in use by another app")
+                }
+            }
+        }
+    }
+
+    private func scheduleStartTimeout(for attemptID: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + startTimeout) { [weak self] in
+            guard
+                let self,
+                self.wantsRunning,
+                self.startAttemptID == attemptID,
+                self.state == .starting
+            else {
+                return
+            }
+
+            self.enterWaitingForCamera("Camera is currently in use by another app")
+        }
+    }
+
+    private func enterWaitingForCamera(_ message: String) {
+        guard wantsRunning else {
+            return
+        }
+
+        state = .waitingForCamera(message)
+        scheduleRetryTimer()
+    }
+
+    private func scheduleRetryTimer() {
+        guard wantsRunning, retryTimer == nil else {
+            return
+        }
+
+        let timer = Timer(timeInterval: retryInterval, repeats: true) { [weak self] _ in
+            self?.retryCameraStartIfNeeded()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        retryTimer = timer
+    }
+
+    private func retryCameraStartIfNeeded() {
+        guard wantsRunning else {
+            cancelRetryTimer()
+            return
+        }
+
+        guard state.isWaitingForCamera else {
+            cancelRetryTimer()
+            return
+        }
+
+        rebuildForCurrentHardware(restartIfWanted: true)
+    }
+
+    private func cancelRetryTimer() {
+        retryTimer?.invalidate()
+        retryTimer = nil
     }
 
     private func configureIfNeeded() -> Bool {
@@ -224,7 +330,31 @@ final class CameraSessionController: ObservableObject {
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
-                self?.rebuildForCurrentHardware()
+                self?.rebuildForCurrentHardware(restartIfWanted: true)
+            }
+        )
+
+        notificationObservers.append(
+            center.addObserver(
+                forName: AVCaptureSession.wasInterruptedNotification,
+                object: session,
+                queue: .main
+            ) { [weak self] _ in
+                self?.enterWaitingForCamera("Camera is currently in use by another app")
+            }
+        )
+
+        notificationObservers.append(
+            center.addObserver(
+                forName: AVCaptureSession.interruptionEndedNotification,
+                object: session,
+                queue: .main
+            ) { [weak self] _ in
+                guard self?.wantsRunning == true else {
+                    return
+                }
+
+                self?.rebuildForCurrentHardware(restartIfWanted: true)
             }
         )
 
@@ -234,7 +364,7 @@ final class CameraSessionController: ObservableObject {
                 object: session,
                 queue: .main
             ) { [weak self] _ in
-                self?.rebuildForCurrentHardware()
+                self?.enterWaitingForCamera("Camera is temporarily unavailable")
             }
         )
     }
@@ -252,5 +382,15 @@ final class CameraSessionController: ObservableObject {
         @unknown default:
             state = .failed("Unknown camera permission state")
         }
+    }
+}
+
+private extension CameraSessionState {
+    var isWaitingForCamera: Bool {
+        if case .waitingForCamera = self {
+            return true
+        }
+
+        return false
     }
 }

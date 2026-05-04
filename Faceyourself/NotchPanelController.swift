@@ -473,7 +473,7 @@ private extension CALayer {
 private extension CameraSessionState {
     var isReadyForOverlayDisplay: Bool {
         switch self {
-        case .running, .denied, .restricted, .unavailable, .failed:
+        case .running, .denied, .restricted, .unavailable, .waitingForCamera, .failed:
             return true
         case .idle, .requestingPermission, .starting:
             return false
