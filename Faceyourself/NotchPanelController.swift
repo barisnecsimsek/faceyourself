@@ -95,6 +95,7 @@ final class NotchPanelController {
         )
         panel.contentView?.wantsLayer = true
         panel.contentView?.layer?.allowsEdgeAntialiasing = true
+        panel.contentView?.layer?.backgroundColor = NSColor.clear.cgColor
 
         self.panel = panel
         return panel
@@ -335,13 +336,8 @@ private struct OverlayCameraView: View {
                 .background(.black.opacity(0.7))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .shadow(color: .black.opacity(0.55), radius: 18, x: 0, y: 8)
-        .background {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(.black.opacity(0.96))
-        }
-        .padding(2)
         .frame(width: 360, height: 230)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .shadow(color: .black.opacity(0.32), radius: 14, x: 0, y: 7)
     }
 }
