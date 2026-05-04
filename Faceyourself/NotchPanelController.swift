@@ -5,7 +5,7 @@ import SwiftUI
 
 final class NotchPanelController {
     private let cameraController: CameraSessionController
-    private let panelSize = CGSize(width: 220, height: 84)
+    private let panelSize = CGSize(width: 360, height: 230)
     private var panel: NSPanel?
 
     init(cameraController: CameraSessionController) {
@@ -50,7 +50,7 @@ final class NotchPanelController {
             .ignoresCycle
         ]
         panel.contentViewController = NSHostingController(
-            rootView: OverlayCameraView(session: cameraController.session)
+            rootView: OverlayCameraView(cameraController: cameraController)
         )
 
         self.panel = panel
@@ -64,7 +64,7 @@ final class NotchPanelController {
         }
 
         let x = screen.frame.midX - panelSize.width / 2
-        let y = screen.frame.maxY - panelSize.height - 8
+        let y = screen.frame.maxY - panelSize.height - 78
         panel.setFrame(NSRect(x: x, y: y, width: panelSize.width, height: panelSize.height), display: true)
     }
 
@@ -94,21 +94,38 @@ final class NotchPanelController {
 }
 
 private struct OverlayCameraView: View {
-    let session: AVCaptureSession
+    @ObservedObject var cameraController: CameraSessionController
 
     var body: some View {
-        CameraPreviewView(session: session)
-            .scaleEffect(x: -1, y: 1)
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .stroke(.white.opacity(0.18), lineWidth: 1)
+        ZStack {
+            CameraPreviewView(session: cameraController.session)
+                .scaleEffect(x: -1, y: 1)
+
+            if let message = cameraController.state.overlayMessage {
+                VStack(spacing: 10) {
+                    Image(systemName: "camera.fill")
+                        .font(.system(size: 28, weight: .semibold))
+                    Text(message)
+                        .font(.system(size: 14, weight: .medium))
+                        .multilineTextAlignment(.center)
+                }
+                .foregroundStyle(.white.opacity(0.9))
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.black.opacity(0.7))
             }
-            .background {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(.black.opacity(0.92))
-            }
-            .padding(4)
-            .frame(width: 220, height: 84)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .stroke(.white.opacity(0.72), lineWidth: 2)
+        }
+        .shadow(color: .black.opacity(0.55), radius: 18, x: 0, y: 8)
+        .background {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(.black.opacity(0.96))
+        }
+        .padding(2)
+        .frame(width: 360, height: 230)
     }
 }

@@ -2,48 +2,144 @@ import AVFoundation
 import Combine
 import Foundation
 
+enum CameraSessionState: Equatable {
+    case idle
+    case requestingPermission
+    case starting
+    case running
+    case denied
+    case restricted
+    case unavailable
+    case failed(String)
+
+    var overlayMessage: String? {
+        switch self {
+        case .idle:
+            return nil
+        case .requestingPermission:
+            return "Waiting for camera permission"
+        case .starting:
+            return "Starting camera"
+        case .running:
+            return nil
+        case .denied:
+            return "Camera access is denied"
+        case .restricted:
+            return "Camera access is restricted"
+        case .unavailable:
+            return "No camera found"
+        case .failed(let message):
+            return message
+        }
+    }
+}
+
 final class CameraSessionController: ObservableObject {
     let session = AVCaptureSession()
+    @Published private(set) var state: CameraSessionState
 
     private let sessionQueue = DispatchQueue(label: "com.faceyourself.camera.session")
     private var isConfigured = false
+
+    init() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            state = .idle
+        case .notDetermined:
+            state = .idle
+        case .denied:
+            state = .denied
+        case .restricted:
+            state = .restricted
+        @unknown default:
+            state = .failed("Unknown camera permission state")
+        }
+    }
 
     func requestAccess(completion: @escaping (AVAuthorizationStatus) -> Void) {
         let currentStatus = AVCaptureDevice.authorizationStatus(for: .video)
 
         guard currentStatus == .notDetermined else {
+            updateState(for: currentStatus)
             completion(currentStatus)
             return
         }
 
+        state = .requestingPermission
         AVCaptureDevice.requestAccess(for: .video) { _ in
             DispatchQueue.main.async {
-                completion(AVCaptureDevice.authorizationStatus(for: .video))
+                let status = AVCaptureDevice.authorizationStatus(for: .video)
+                self.updateState(for: status)
+                completion(status)
             }
         }
     }
 
     func start() {
-        guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .notDetermined:
+            requestAccess { [weak self] status in
+                guard status == .authorized else {
+                    return
+                }
+
+                self?.start()
+            }
+            return
+        case .authorized:
+            state = .starting
+        case .denied:
+            state = .denied
+            return
+        case .restricted:
+            state = .restricted
+            return
+        @unknown default:
+            state = .failed("Unknown camera permission state")
             return
         }
 
         sessionQueue.async { [weak self] in
-            guard let self, self.configureIfNeeded(), !self.session.isRunning else {
+            guard let self else {
+                return
+            }
+
+            guard self.configureIfNeeded() else {
+                DispatchQueue.main.async {
+                    self.state = .unavailable
+                }
+                return
+            }
+
+            guard !self.session.isRunning else {
+                DispatchQueue.main.async {
+                    self.state = .running
+                }
                 return
             }
 
             self.session.startRunning()
+            DispatchQueue.main.async {
+                self.state = self.session.isRunning ? .running : .failed("Camera did not start")
+            }
         }
     }
 
     func stop() {
         sessionQueue.async { [weak self] in
-            guard let self, self.session.isRunning else {
+            guard let self else {
                 return
             }
 
-            self.session.stopRunning()
+            if self.session.isRunning {
+                self.session.stopRunning()
+            }
+
+            DispatchQueue.main.async {
+                if AVCaptureDevice.authorizationStatus(for: .video) == .authorized {
+                    self.state = .idle
+                }
+            }
         }
     }
 
@@ -71,5 +167,20 @@ final class CameraSessionController: ObservableObject {
         session.addInput(input)
         isConfigured = true
         return true
+    }
+
+    private func updateState(for status: AVAuthorizationStatus) {
+        switch status {
+        case .authorized:
+            state = .idle
+        case .notDetermined:
+            state = .idle
+        case .denied:
+            state = .denied
+        case .restricted:
+            state = .restricted
+        @unknown default:
+            state = .failed("Unknown camera permission state")
+        }
     }
 }

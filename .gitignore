@@ -3,5 +3,6 @@ build/
 dist/
 *.xcuserstate
 *.xcuserdata/
+xcuserdata/
 *.moved-aside
 .DS_Store

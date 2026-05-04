@@ -43,6 +43,7 @@ public struct SupportedBrowser: Equatable {
         "com.google.Chrome.beta",
         "com.google.Chrome.canary",
         "company.thebrowser.Browser",
+        "ai.perplexity.comet",
         "com.brave.Browser",
         "com.microsoft.edgemac",
         "com.microsoft.edgemac.Beta",
