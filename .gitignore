@@ -5,4 +5,5 @@ dist/
 *.xcuserdata/
 xcuserdata/
 *.moved-aside
+*.profraw
 .DS_Store

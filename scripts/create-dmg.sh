@@ -38,19 +38,42 @@ if [[ ! -d "$APP_PATH" ]]; then
   exit 1
 fi
 
+USE_RUNTIME=0
+if [[ "$SIGN_IDENTITY" != "-" ]]; then
+  USE_RUNTIME=1
+fi
+
 echo "==> Signing app with identity: $SIGN_IDENTITY"
+if [[ "$USE_RUNTIME" == "0" ]]; then
+  echo "==> Ad-hoc signing without hardened runtime for local testing"
+else
+  echo "==> Hardened runtime enabled for Developer ID signing"
+fi
+
 if [[ -d "$APP_PATH/Contents/Frameworks" ]]; then
   while IFS= read -r framework; do
-    codesign --force --sign "$SIGN_IDENTITY" "$framework"
+    if [[ "$USE_RUNTIME" == "1" ]]; then
+      codesign --force --sign "$SIGN_IDENTITY" --options runtime "$framework"
+    else
+      codesign --force --sign "$SIGN_IDENTITY" "$framework"
+    fi
   done < <(find "$APP_PATH/Contents/Frameworks" -maxdepth 1 -type d -name "*.framework" -print)
 fi
 
-codesign \
-  --force \
-  --sign "$SIGN_IDENTITY" \
-  --entitlements "$ENTITLEMENTS" \
-  --options runtime \
-  "$APP_PATH"
+if [[ "$USE_RUNTIME" == "1" ]]; then
+  codesign \
+    --force \
+    --sign "$SIGN_IDENTITY" \
+    --entitlements "$ENTITLEMENTS" \
+    --options runtime \
+    "$APP_PATH"
+else
+  codesign \
+    --force \
+    --sign "$SIGN_IDENTITY" \
+    --entitlements "$ENTITLEMENTS" \
+    "$APP_PATH"
+fi
 
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 

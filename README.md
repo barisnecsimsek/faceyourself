@@ -17,7 +17,7 @@ Open `Faceyourself.xcodeproj` in Xcode to run the app locally.
 ./scripts/create-dmg.sh
 ```
 
-The DMG is written to `dist/Faceyourself.dmg` with a SHA-256 checksum next to it. By default the script ad-hoc signs the app, which is useful for local testing but not enough for polished public distribution. To sign with a Developer ID certificate, run:
+The DMG is written to `dist/Faceyourself.dmg` with a SHA-256 checksum next to it. By default the script ad-hoc signs the app without Hardened Runtime, which is useful for local testing but not enough for polished public distribution. To sign with a Developer ID certificate and enable Hardened Runtime, run:
 
 ```sh
 SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./scripts/create-dmg.sh

@@ -23,6 +23,7 @@ targets:
         PRODUCT_NAME: FaceyourselfCore
         GENERATE_INFOPLIST_FILE: YES
         ENABLE_TESTABILITY: YES
+        ENABLE_HARDENED_RUNTIME: YES
   Faceyourself:
     type: application
     platform: macOS
