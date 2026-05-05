@@ -1,5 +1,7 @@
 # Faceyourself
 
+![Faceyourself showing a live camera mirror over a social media feed](docs/assets/faceyourself-hero.png)
+
 Faceyourself is a small macOS app that puts your own face back in view when you drift onto social media.
 
 When a supported browser is focused on a configured social domain, Faceyourself opens a live mirrored camera pill near the MacBook notch or top-center of the active display. When you leave the site, the mirror hides and the camera session stops.
