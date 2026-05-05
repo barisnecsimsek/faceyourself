@@ -1,55 +1,112 @@
 # Faceyourself
 
-Faceyourself is a macOS app that shows a small mirrored camera preview near the notch while you browse configured social media domains in Safari or Chromium-family browsers. It appears in the Dock by default, also keeps a menu-bar control for quick access, and can hide its Dock icon from Settings. When you leave those domains, the overlay hides and the camera session stops.
+Faceyourself is a small macOS app that puts your own face back in view when you drift onto social media.
 
-## Build
+When a supported browser is focused on a configured social domain, Faceyourself opens a live mirrored camera pill near the MacBook notch or top-center of the active display. When you leave the site, the mirror hides and the camera session stops.
+
+It is intentionally simple: no accounts, no recording, no cloud service, no analytics.
+
+## What It Does
+
+- Shows a floating mirrored camera preview while social browsing is active.
+- Reads only the active browser URL through macOS Automation / AppleScript.
+- Tracks total social-media time across browsing sessions.
+- Shows a subtle timer and rotating nudge text over the camera view.
+- Lets you pause detection, reset the timer, edit domains, open settings, and quit from the menu bar.
+- Can appear in the Dock by default, with a setting to hide the Dock icon.
+- Stops the camera when the overlay is hidden.
+
+## Why
+
+Social sites are very good at making time disappear. Faceyourself is a lightweight mirror and timer that gives you a small moment of awareness without blocking sites, judging you, or taking over your workflow.
+
+## Privacy
+
+Faceyourself is designed to stay local.
+
+- Camera video is displayed locally and is not recorded or saved.
+- The app does not upload video, URLs, timers, or settings.
+- Browser detection uses AppleScript to read the active tab URL from supported browsers.
+- URL matching happens locally against your configured domain list.
+
+## Supported Browsers
+
+Faceyourself currently supports:
+
+- Safari
+- Safari Technology Preview
+- Google Chrome, Chrome Beta, and Chrome Canary
+- Arc
+- Brave
+- Microsoft Edge
+- Chromium
+- Opera
+- Vivaldi
+- Comet
+
+Safari and Chromium-family browsers use different AppleScript APIs, so support may vary for unusual browser builds.
+
+## Default Social Domains
+
+The default list includes:
+
+- `instagram.com`
+- `tiktok.com`
+- `x.com`
+- `twitter.com`
+- `reddit.com`
+- `youtube.com`
+- `facebook.com`
+- `threads.net`
+- `linkedin.com`
+- `pinterest.com`
+
+You can edit this list in the app settings.
+
+## Requirements
+
+- macOS 14 or newer
+- Xcode 15 or newer for local development
+- XcodeGen for regenerating the Xcode project
 
 ```sh
+brew install xcodegen
+```
+
+## Build From Source
+
+Clone the repo, generate the project, and run the test suite:
+
+```sh
+git clone https://github.com/keryilmaz/faceyourself.git
+cd faceyourself
 xcodegen generate
 xcodebuild test -scheme Faceyourself -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
 ```
 
 Open `Faceyourself.xcodeproj` in Xcode to run the app locally.
 
-## Create a DMG
+## Create a Local DMG
+
+For local testing:
 
 ```sh
 ./scripts/create-dmg.sh
 ```
 
-The DMG is written to `dist/Faceyourself.dmg` with a SHA-256 checksum next to it. By default the script ad-hoc signs the app without Hardened Runtime, which is useful for local testing but not enough for polished public distribution. To sign with a Developer ID certificate and enable Hardened Runtime, run:
+The DMG is written to `dist/Faceyourself.dmg` with a SHA-256 checksum next to it.
+
+## Create a Signed Release DMG
+
+Public direct-download builds should be signed and notarized with a paid Apple Developer account. The app is configured for Developer ID distribution with Hardened Runtime, camera access, Apple Events access, and no App Sandbox for v1.
+
+To build a signed DMG:
 
 ```sh
 SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./scripts/create-dmg.sh
 ```
 
-## Create a Notarized DMG
-
-For a DMG that other people can open without Gatekeeper blocking it, you need a paid Apple Developer account, a `Developer ID Application` certificate installed in your login keychain, and a saved `notarytool` keychain profile.
-
-Check whether the Developer ID certificate is already installed:
-
-```sh
-security find-identity -v -p codesigning | grep "Developer ID Application"
-```
-
-If it is missing, create it in Xcode:
-
-1. Open Xcode.
-2. Go to Xcode -> Settings -> Accounts.
-3. Select your Apple Developer team.
-4. Click Manage Certificates.
-5. Click `+` and choose `Developer ID Application`.
-
-Then store notarization credentials in the macOS Keychain. The profile name below matches the script default:
-
-```sh
-xcrun notarytool store-credentials "faceyourself-notary"
-```
-
-When prompted, enter your Apple ID, Team ID, and an app-specific password from appleid.apple.com.
-
-Build, sign, notarize, staple, and verify the release DMG:
+To build, sign, notarize, staple, and verify:
 
 ```sh
 SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
@@ -58,17 +115,36 @@ NOTARY_PROFILE="faceyourself-notary" \
 ./scripts/create-dmg.sh
 ```
 
-The notarized DMG is written to `dist/Faceyourself.dmg`. Send that file to testers.
+The notarized DMG is written to `dist/Faceyourself.dmg`.
 
-## Permissions
+## Project Structure
 
-The first-run setup window checks:
+```text
+Faceyourself/       macOS app target: AppKit, SwiftUI, camera overlay, menu bar, settings
+FaceyourselfCore/   Testable core logic: domains, browser reading, monitor state, timer, text
+FaceyourselfTests/  Unit tests
+scripts/            Release packaging helpers
+project.yml         XcodeGen project definition
+```
 
-- Camera access, used for the local live preview.
-- Browser Automation access, used to read the active browser tab URL through AppleScript.
+## Contributing
 
-The app is configured as a direct-download macOS app with Hardened Runtime, camera and Apple Events entitlements, and no App Sandbox for v1.
+Issues and pull requests are welcome. Good first areas:
 
-## Supported Browsers
+- Browser compatibility fixes
+- Camera edge cases across displays and external cameras
+- Overlay animation polish
+- Accessibility improvements
+- Cleaner release automation
+- More focused tests around monitor behavior and timer state
 
-Safari, Safari Technology Preview, Chrome, Chrome Beta/Canary, Arc, Brave, Microsoft Edge, Chromium, Opera, and Vivaldi are wired through AppleScript adapters.
+Before opening a pull request, run:
+
+```sh
+xcodegen generate
+xcodebuild test -scheme Faceyourself -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
+```
+
+## License
+
+Faceyourself is open source under the MIT License. See [LICENSE](LICENSE).
