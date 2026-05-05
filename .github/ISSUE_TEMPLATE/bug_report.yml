@@ -1,0 +1,85 @@
+name: Bug report
+description: Report a reproducible Faceyourself bug.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the exact steps needed to trigger the issue.
+      placeholder: |
+        1. Open Faceyourself
+        2. Open Chrome
+        3. Navigate to x.com
+        4. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "Example: macOS 15.5"
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac model
+      placeholder: "Example: MacBook Pro 14-inch M3"
+  - type: input
+    id: display
+    attributes:
+      label: Display setup
+      placeholder: "Example: built-in display only, Studio Display, clamshell"
+  - type: input
+    id: camera
+    attributes:
+      label: Camera
+      placeholder: "Example: built-in camera, Studio Display camera, Continuity Camera"
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      placeholder: "Example: Safari 18, Chrome 124, Arc, Comet"
+  - type: dropdown
+    id: camera_permission
+    attributes:
+      label: Camera permission granted?
+      options:
+        - "Yes"
+        - "No"
+        - "Not sure"
+  - type: dropdown
+    id: automation_permission
+    attributes:
+      label: Browser automation permission granted?
+      options:
+        - "Yes"
+        - "No"
+        - "Not sure"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste relevant Console logs or attach screenshots if helpful.

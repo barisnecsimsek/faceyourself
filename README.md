@@ -1,5 +1,7 @@
 # Faceyourself
 
+[![CI](https://github.com/keryilmaz/faceyourself/actions/workflows/ci.yml/badge.svg)](https://github.com/keryilmaz/faceyourself/actions/workflows/ci.yml)
+
 ![Faceyourself showing a live camera mirror over a social media feed](docs/assets/faceyourself-hero.png)
 
 Faceyourself is a small macOS app that puts your own face back in view when you drift onto social media.
@@ -7,6 +9,12 @@ Faceyourself is a small macOS app that puts your own face back in view when you 
 When a supported browser is focused on a configured social domain, Faceyourself opens a live mirrored camera pill near the MacBook notch or top-center of the active display. When you leave the site, the mirror hides and the camera session stops.
 
 It is intentionally simple: no accounts, no recording, no cloud service, no analytics.
+
+## Download
+
+Public builds are distributed as notarized macOS DMGs through [GitHub Releases](https://github.com/keryilmaz/faceyourself/releases).
+
+If no release is listed yet, build from source or check back once the first notarized DMG is published.
 
 ## What It Does
 
@@ -31,6 +39,8 @@ Faceyourself is designed to stay local.
 - Browser detection uses AppleScript to read the active tab URL from supported browsers.
 - URL matching happens locally against your configured domain list.
 
+See [PRIVACY.md](PRIVACY.md) for the full privacy note.
+
 ## Supported Browsers
 
 Faceyourself currently supports:
@@ -47,6 +57,14 @@ Faceyourself currently supports:
 - Comet
 
 Safari and Chromium-family browsers use different AppleScript APIs, so support may vary for unusual browser builds.
+
+## Known Limitations
+
+- Faceyourself needs macOS Camera permission before it can show the mirror.
+- Faceyourself needs macOS Automation permission for each browser it reads.
+- Browser detection depends on Safari and Chromium AppleScript support.
+- If another app owns the camera, macOS may prevent Faceyourself from starting its camera session.
+- External displays, clamshell mode, Continuity Camera, Center Stage, and Studio Display cameras can behave differently across macOS versions.
 
 ## Default Social Domains
 
@@ -87,6 +105,8 @@ xcodebuild test -scheme Faceyourself -destination 'platform=macOS' CODE_SIGNING_
 ```
 
 Open `Faceyourself.xcodeproj` in Xcode to run the app locally.
+
+The public project does not hard-code a Developer Team ID. If Xcode asks for signing when running locally, choose your own development team in Xcode.
 
 ## Create a Local DMG
 
@@ -131,7 +151,9 @@ project.yml         XcodeGen project definition
 
 ## Contributing
 
-Issues and pull requests are welcome. Good first areas:
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup details.
+
+Good first areas:
 
 - Browser compatibility fixes
 - Camera edge cases across displays and external cameras
