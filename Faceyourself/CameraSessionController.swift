@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import Foundation
+import os
 
 enum CameraSessionState: Equatable {
     case idle
@@ -41,12 +42,15 @@ final class CameraSessionController: NSObject, ObservableObject {
     let session = AVCaptureSession()
     @Published private(set) var state: CameraSessionState
 
+    private let logger = Logger(subsystem: "com.faceyourself.Faceyourself", category: "Camera")
     private let sessionQueue = DispatchQueue(label: "com.faceyourself.camera.session")
     private let startTimeout: TimeInterval = 4
     private let retryInterval: TimeInterval = 2.5
 
     private var isConfigured = false
     private var wantsRunning = false
+    private var activeCameraUniqueID: String?
+    private var failedCameraUniqueIDs = Set<String>()
     private var startAttemptID = 0
     private var retryTimer: Timer?
     private var notificationObservers: [NSObjectProtocol] = []
@@ -110,6 +114,7 @@ final class CameraSessionController: NSObject, ObservableObject {
 
     func start() {
         wantsRunning = true
+        failedCameraUniqueIDs.removeAll()
 
         guard state != .requestingPermission, state != .starting, state != .running else {
             return
@@ -167,6 +172,8 @@ final class CameraSessionController: NSObject, ObservableObject {
         let shouldRestart = wantsRunning
             && (restartIfWanted || state == .running || state == .starting || state.isWaitingForCamera)
 
+        failedCameraUniqueIDs.removeAll()
+
         if shouldRestart {
             state = .starting
         }
@@ -189,6 +196,7 @@ final class CameraSessionController: NSObject, ObservableObject {
                 self.session.removeInput(input)
             }
             self.isConfigured = false
+            self.activeCameraUniqueID = nil
             self.session.commitConfiguration()
 
             DispatchQueue.main.async {
@@ -243,6 +251,17 @@ final class CameraSessionController: NSObject, ObservableObject {
             }
 
             self.session.startRunning()
+
+            let canTryFallbackCamera: Bool
+            if !self.session.isRunning, let activeCameraUniqueID = self.activeCameraUniqueID {
+                self.logger.error("Camera failed to start; trying fallback camera. deviceID=\(activeCameraUniqueID, privacy: .public)")
+                self.failedCameraUniqueIDs.insert(activeCameraUniqueID)
+                self.clearCurrentConfiguration()
+                canTryFallbackCamera = self.hasAvailableCameraCandidate
+            } else {
+                canTryFallbackCamera = false
+            }
+
             DispatchQueue.main.async {
                 guard self.wantsRunning, self.startAttemptID == attemptID else {
                     return
@@ -250,6 +269,8 @@ final class CameraSessionController: NSObject, ObservableObject {
 
                 if self.session.isRunning {
                     self.state = .running
+                } else if canTryFallbackCamera {
+                    self.beginCaptureStart()
                 } else {
                     self.enterWaitingForCamera("Camera is currently in use by another app")
                 }
@@ -304,6 +325,7 @@ final class CameraSessionController: NSObject, ObservableObject {
             return
         }
 
+        failedCameraUniqueIDs.removeAll()
         rebuildForCurrentHardware(restartIfWanted: true)
     }
 
@@ -324,49 +346,86 @@ final class CameraSessionController: NSObject, ObservableObject {
             session.sessionPreset = .medium
         }
 
-        guard let camera = preferredCamera() else {
-            return false
+        for camera in cameraCandidates() where !failedCameraUniqueIDs.contains(camera.uniqueID) {
+            let input: AVCaptureDeviceInput
+            do {
+                input = try AVCaptureDeviceInput(device: camera)
+            } catch {
+                logger.error("Could not create camera input for \(camera.localizedName, privacy: .public): \(String(describing: error), privacy: .public)")
+                failedCameraUniqueIDs.insert(camera.uniqueID)
+                continue
+            }
+
+            guard session.canAddInput(input) else {
+                logger.error("Capture session rejected camera input for \(camera.localizedName, privacy: .public)")
+                failedCameraUniqueIDs.insert(camera.uniqueID)
+                continue
+            }
+
+            session.addInput(input)
+            activeCameraUniqueID = camera.uniqueID
+            isConfigured = true
+            logger.info("Configured camera: \(camera.localizedName, privacy: .public)")
+            return true
         }
 
-        let input: AVCaptureDeviceInput
-        do {
-            input = try AVCaptureDeviceInput(device: camera)
-        } catch {
-            return false
-        }
-
-        guard session.canAddInput(input) else {
-            return false
-        }
-
-        session.addInput(input)
-        isConfigured = true
-        return true
+        activeCameraUniqueID = nil
+        return false
     }
 
-    private func preferredCamera() -> AVCaptureDevice? {
-        if #available(macOS 13.0, *), let camera = AVCaptureDevice.systemPreferredCamera {
-            return camera
-        }
-
-        return AVCaptureDevice.default(for: .video)
-            ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .unspecified)
-            ?? firstDiscoveredVideoCamera()
+    private var hasAvailableCameraCandidate: Bool {
+        cameraCandidates().contains { !failedCameraUniqueIDs.contains($0.uniqueID) }
     }
 
-    private func firstDiscoveredVideoCamera() -> AVCaptureDevice? {
+    private func cameraCandidates() -> [AVCaptureDevice] {
+        var devices: [AVCaptureDevice] = []
+
+        append(AVCaptureDevice.default(for: .video), to: &devices)
+
+        if #available(macOS 13.0, *) {
+            append(AVCaptureDevice.systemPreferredCamera, to: &devices)
+        }
+
+        append(
+            AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .unspecified),
+            to: &devices
+        )
+
         let discoverySession = AVCaptureDevice.DiscoverySession(
             deviceTypes: [
-                .continuityCamera,
                 .external,
                 .builtInWideAngleCamera,
+                .continuityCamera,
                 .deskViewCamera
             ],
             mediaType: .video,
             position: .unspecified
         )
 
-        return discoverySession.devices.first
+        discoverySession.devices.forEach { append($0, to: &devices) }
+        return devices
+    }
+
+    private func append(_ device: AVCaptureDevice?, to devices: inout [AVCaptureDevice]) {
+        guard let device, !devices.contains(where: { $0.uniqueID == device.uniqueID }) else {
+            return
+        }
+
+        devices.append(device)
+    }
+
+    private func clearCurrentConfiguration() {
+        if session.isRunning {
+            session.stopRunning()
+        }
+
+        session.beginConfiguration()
+        session.inputs.forEach { input in
+            session.removeInput(input)
+        }
+        isConfigured = false
+        activeCameraUniqueID = nil
+        session.commitConfiguration()
     }
 
     private func observeCaptureHardwareChanges() {
