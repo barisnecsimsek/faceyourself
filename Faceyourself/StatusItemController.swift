@@ -12,6 +12,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let socialTimeItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let resetSocialTimeItem = NSMenuItem(title: "Reset Timer", action: #selector(resetSocialCounter), keyEquivalent: "")
     private let settingsItem = NSMenuItem(title: "Settings...", action: #selector(openSettings), keyEquivalent: ",")
+    private let checkUpdatesItem = NSMenuItem(title: "Check for Updates...", action: #selector(checkForUpdates), keyEquivalent: "")
     private let testOverlayItem = NSMenuItem(title: "Test Camera Overlay", action: #selector(testOverlay), keyEquivalent: "")
     private let hideOverlayItem = NSMenuItem(title: "Hide Camera Overlay", action: #selector(hideOverlay), keyEquivalent: "")
     private let statusMessageItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
@@ -51,6 +52,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             dockIconItem,
             resetSocialTimeItem,
             settingsItem,
+            checkUpdatesItem,
             testOverlayItem,
             hideOverlayItem,
             quitItem
@@ -72,6 +74,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(resetSocialTimeItem)
         menu.addItem(.separator())
         menu.addItem(settingsItem)
+        menu.addItem(checkUpdatesItem)
         menu.addItem(.separator())
         menu.addItem(testOverlayItem)
         menu.addItem(hideOverlayItem)
@@ -173,6 +176,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func openSettings() {
         model.actions.showSetup()
+    }
+
+    @objc private func checkForUpdates() {
+        model.actions.checkForUpdates()
     }
 
     @objc private func testOverlay() {

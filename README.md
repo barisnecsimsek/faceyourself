@@ -16,6 +16,8 @@ Public builds are distributed as notarized macOS DMGs through [GitHub Releases](
 
 If no release is listed yet, build from source or check back once the first notarized DMG is published.
 
+The app also includes `Check for Updates...` in the menu bar and settings, which opens the same Releases page. Automatic Sparkle updates are planned after the first signed appcast is published.
+
 ## What It Does
 
 - Shows a floating mirrored camera preview while social browsing is active.
@@ -23,6 +25,7 @@ If no release is listed yet, build from source or check back once the first nota
 - Tracks total social-media time across browsing sessions.
 - Shows a subtle timer and rotating nudge text over the camera view.
 - Lets you pause detection, reset the timer, edit domains, open settings, and quit from the menu bar.
+- Includes a first-run checklist for camera permission, browser automation, and a social-site test.
 - Can appear in the Dock by default, with a setting to hide the Dock icon.
 - Stops the camera when the overlay is hidden.
 

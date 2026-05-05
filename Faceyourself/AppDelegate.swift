@@ -58,6 +58,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             closeSetup: { [weak self] in self?.setupWindowController?.close() },
             requestCameraAccess: { [weak self] in self?.requestCameraAccess() },
             checkAutomation: { [weak self] in self?.checkAutomation() },
+            openAutomationSettings: { [weak self] in self?.openAutomationPrivacySettings() },
+            openSocialTestSite: { [weak self] in self?.openSocialTestSite() },
+            checkForUpdates: { [weak self] in self?.checkForUpdates() },
             showTestOverlay: { [weak self] in self?.overlayController.show(preferredBounds: nil) },
             hideTestOverlay: { [weak self] in self?.overlayController.hide() },
             resetSocialCounter: { [weak self] in self?.socialTimeCounter.reset() },
@@ -223,15 +226,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.open(url)
     }
 
+    private func openAutomationPrivacySettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") else {
+            return
+        }
+
+        NSWorkspace.shared.open(url)
+    }
+
+    private func openSocialTestSite() {
+        guard let url = URL(string: "https://x.com/") else {
+            return
+        }
+
+        appModel.automationMessage = "Opening x.com. Allow browser automation if macOS asks, then verify browser."
+        NSWorkspace.shared.open(url)
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.25) { [weak self] in
+            self?.checkAutomation()
+        }
+    }
+
+    private func checkForUpdates() {
+        guard let url = URL(string: "https://github.com/keryilmaz/faceyourself/releases") else {
+            return
+        }
+
+        NSWorkspace.shared.open(url)
+    }
+
     private func checkAutomation() {
         let reading = browserReader.probeFirstAvailableBrowser()
 
         if let errorMessage = reading.errorMessage {
-            appModel.automationMessage = "Needs permission or browser support: \(errorMessage)"
+            appModel.automationMessage = "Needs browser automation permission: \(errorMessage)"
         } else if let browser = reading.browser {
             appModel.automationMessage = "Automation can read \(browser.displayName)."
         } else {
-            appModel.automationMessage = "Open Safari, Chrome, Arc, Brave, or Edge, then check again."
+            appModel.automationMessage = "Open Safari, Chrome, Arc, Brave, Edge, or Comet, then check again."
         }
     }
 }

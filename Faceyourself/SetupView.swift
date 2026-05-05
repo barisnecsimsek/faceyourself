@@ -25,6 +25,7 @@ struct SetupView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     header
                     verificationCallout
+                    setupGuideSection
                     permissionsSection
                     appSection
                     domainsSection
@@ -85,9 +86,13 @@ struct SetupView: View {
                 isVerified: isAutomationVerified,
                 buttonTitle: "Verify Browser",
                 buttonSystemImage: "arrow.clockwise",
-                actionTint: warning
+                actionTint: warning,
+                secondaryButtonTitle: "Privacy Settings",
+                secondaryButtonSystemImage: "gearshape"
             ) {
                 model.actions.checkAutomation()
+            } secondaryAction: {
+                model.actions.openAutomationSettings()
             }
         }
     }
@@ -95,6 +100,10 @@ struct SetupView: View {
     private var appSection: some View {
         settingsSection("App") {
             timerRow
+
+            rowDivider
+
+            updatesRow
 
             rowDivider
 
@@ -141,6 +150,30 @@ struct SetupView: View {
             }
             .buttonStyle(SecondaryButtonStyle())
             .disabled(socialTimeCounter.elapsedSeconds == 0)
+        }
+        .padding(.vertical, 14)
+    }
+
+    private var updatesRow: some View {
+        HStack(alignment: .center, spacing: 18) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Updates")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(textPrimary)
+
+                Text("Check GitHub Releases for the latest notarized DMG.")
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(textSecondary)
+            }
+
+            Spacer(minLength: 18)
+
+            Button {
+                model.actions.checkForUpdates()
+            } label: {
+                Label("Check", systemImage: "arrow.down.circle")
+            }
+            .buttonStyle(SecondaryButtonStyle())
         }
         .padding(.vertical, 14)
     }
@@ -246,6 +279,50 @@ struct SetupView: View {
         }
     }
 
+    private var setupGuideSection: some View {
+        settingsSection(
+            "First-Run Checklist",
+            subtitle: "Complete these once, then Faceyourself runs quietly."
+        ) {
+            setupStepRow(
+                number: 1,
+                title: "Allow camera access",
+                subtitle: "Faceyourself needs camera permission to show the mirror.",
+                isComplete: isCameraVerified,
+                buttonTitle: "Verify Camera",
+                buttonSystemImage: "video.badge.plus"
+            ) {
+                model.actions.requestCameraAccess()
+            }
+
+            rowDivider
+
+            setupStepRow(
+                number: 2,
+                title: "Allow browser automation",
+                subtitle: "Open a supported browser, then let Faceyourself read the active tab URL.",
+                isComplete: isAutomationVerified,
+                buttonTitle: "Verify Browser",
+                buttonSystemImage: "arrow.clockwise"
+            ) {
+                model.actions.checkAutomation()
+            }
+
+            rowDivider
+
+            setupStepRow(
+                number: 3,
+                title: "Test on a social site",
+                subtitle: "Open x.com in your default browser. The mirror should appear when detection matches.",
+                isComplete: model.isOverlayVisible,
+                buttonTitle: "Open Test Site",
+                buttonSystemImage: "safari"
+            ) {
+                model.actions.openSocialTestSite()
+            }
+        }
+    }
+
     private func settingsSection<Content: View>(
         _ title: String,
         subtitle: String? = nil,
@@ -287,7 +364,10 @@ struct SetupView: View {
         buttonTitle: String,
         buttonSystemImage: String,
         actionTint: Color,
-        action: @escaping () -> Void
+        secondaryButtonTitle: String? = nil,
+        secondaryButtonSystemImage: String? = nil,
+        action: @escaping () -> Void,
+        secondaryAction: (() -> Void)? = nil
     ) -> some View {
         HStack(alignment: .center, spacing: 18) {
             VStack(alignment: .leading, spacing: 7) {
@@ -307,10 +387,75 @@ struct SetupView: View {
             if isVerified {
                 verifiedBadge
             } else {
+                HStack(spacing: 8) {
+                    if let secondaryButtonTitle,
+                       let secondaryButtonSystemImage,
+                       let secondaryAction {
+                        Button(action: secondaryAction) {
+                            Label(secondaryButtonTitle, systemImage: secondaryButtonSystemImage)
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                    }
+
+                    Button(action: action) {
+                        Label(buttonTitle, systemImage: buttonSystemImage)
+                    }
+                    .buttonStyle(PrimaryButtonStyle(accent: actionTint))
+                }
+            }
+        }
+        .padding(.vertical, 14)
+    }
+
+    private func setupStepRow(
+        number: Int,
+        title: String,
+        subtitle: String,
+        isComplete: Bool,
+        buttonTitle: String,
+        buttonSystemImage: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            ZStack {
+                if isComplete {
+                    Circle()
+                        .fill(accent)
+
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.white)
+                } else {
+                    Circle()
+                        .fill(Color.white.opacity(0.08))
+
+                    Text("\(number)")
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(textSecondary)
+                }
+            }
+            .frame(width: 26, height: 26)
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(textPrimary)
+
+                Text(subtitle)
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(textSecondary)
+                    .lineLimit(2)
+            }
+
+            Spacer(minLength: 18)
+
+            if isComplete {
+                verifiedBadge
+            } else {
                 Button(action: action) {
                     Label(buttonTitle, systemImage: buttonSystemImage)
                 }
-                .buttonStyle(PrimaryButtonStyle(accent: actionTint))
+                .buttonStyle(SecondaryButtonStyle())
             }
         }
         .padding(.vertical, 14)

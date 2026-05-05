@@ -47,6 +47,9 @@ final class AppModel: ObservableObject {
         var closeSetup: () -> Void = {}
         var requestCameraAccess: () -> Void = {}
         var checkAutomation: () -> Void = {}
+        var openAutomationSettings: () -> Void = {}
+        var openSocialTestSite: () -> Void = {}
+        var checkForUpdates: () -> Void = {}
         var showTestOverlay: () -> Void = {}
         var hideTestOverlay: () -> Void = {}
         var resetSocialCounter: () -> Void = {}
