@@ -24,6 +24,8 @@
 	<string>Faceyourself reads the active browser URL so it can show the camera overlay only on configured social media sites.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Faceyourself shows a live local camera preview while you browse configured social media sites. It does not record or save video.</string>
+	<key>NSCameraUseContinuityCameraDeviceType</key>
+	<true/>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

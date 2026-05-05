@@ -37,11 +37,20 @@ final class DomainStoreTests: XCTestCase {
         XCTAssertTrue(reloaded.domains.contains("example.com"))
     }
 
-    func testReplaceFallsBackToDefaultsWhenInputIsEmpty() {
+    func testReplaceAllowsAnExplicitlyEmptyDomainList() {
         let store = DomainStore(defaults: defaults)
 
         store.replace(with: ["", "   "])
 
-        XCTAssertEqual(store.domains, DomainMatcher.defaultDomains)
+        XCTAssertEqual(store.domains, [])
+    }
+
+    func testReloadPreservesExplicitlyEmptyDomainList() {
+        let store = DomainStore(defaults: defaults)
+
+        store.replace(with: [])
+
+        let reloaded = DomainStore(defaults: defaults)
+        XCTAssertEqual(reloaded.domains, [])
     }
 }

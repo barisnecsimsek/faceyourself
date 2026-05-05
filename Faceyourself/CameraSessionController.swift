@@ -37,7 +37,7 @@ enum CameraSessionState: Equatable {
     }
 }
 
-final class CameraSessionController: ObservableObject {
+final class CameraSessionController: NSObject, ObservableObject {
     let session = AVCaptureSession()
     @Published private(set) var state: CameraSessionState
 
@@ -50,26 +50,43 @@ final class CameraSessionController: ObservableObject {
     private var startAttemptID = 0
     private var retryTimer: Timer?
     private var notificationObservers: [NSObjectProtocol] = []
+    private var observesSystemPreferredCamera = false
+    private var systemPreferredCameraObservationContext = 0
 
-    init() {
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized:
-            state = .idle
-        case .notDetermined:
-            state = .idle
-        case .denied:
-            state = .denied
-        case .restricted:
-            state = .restricted
-        @unknown default:
-            state = .failed("Unknown camera permission state")
-        }
+    override init() {
+        state = Self.initialState()
+        super.init()
 
         observeCaptureHardwareChanges()
+        observeSystemPreferredCameraChanges()
     }
 
     deinit {
+        if observesSystemPreferredCamera {
+            AVCaptureDevice.self.removeObserver(
+                self,
+                forKeyPath: Self.systemPreferredCameraKeyPath,
+                context: &systemPreferredCameraObservationContext
+            )
+        }
+
         notificationObservers.forEach(NotificationCenter.default.removeObserver)
+    }
+
+    override func observeValue(
+        forKeyPath keyPath: String?,
+        of object: Any?,
+        change: [NSKeyValueChangeKey: Any]?,
+        context: UnsafeMutableRawPointer?
+    ) {
+        if context == &systemPreferredCameraObservationContext {
+            DispatchQueue.main.async { [weak self] in
+                self?.rebuildForCurrentHardware(restartIfWanted: true)
+            }
+            return
+        }
+
+        super.observeValue(forKeyPath: keyPath, of: object, change: change, context: context)
     }
 
     func requestAccess(completion: @escaping (AVAuthorizationStatus) -> Void) {
@@ -307,12 +324,18 @@ final class CameraSessionController: ObservableObject {
             session.sessionPreset = .medium
         }
 
-        guard
-            let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .unspecified)
-                ?? AVCaptureDevice.default(for: .video),
-            let input = try? AVCaptureDeviceInput(device: camera),
-            session.canAddInput(input)
-        else {
+        guard let camera = preferredCamera() else {
+            return false
+        }
+
+        let input: AVCaptureDeviceInput
+        do {
+            input = try AVCaptureDeviceInput(device: camera)
+        } catch {
+            return false
+        }
+
+        guard session.canAddInput(input) else {
             return false
         }
 
@@ -321,8 +344,43 @@ final class CameraSessionController: ObservableObject {
         return true
     }
 
+    private func preferredCamera() -> AVCaptureDevice? {
+        if #available(macOS 13.0, *), let camera = AVCaptureDevice.systemPreferredCamera {
+            return camera
+        }
+
+        return AVCaptureDevice.default(for: .video)
+            ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .unspecified)
+            ?? firstDiscoveredVideoCamera()
+    }
+
+    private func firstDiscoveredVideoCamera() -> AVCaptureDevice? {
+        let discoverySession = AVCaptureDevice.DiscoverySession(
+            deviceTypes: [
+                .continuityCamera,
+                .external,
+                .builtInWideAngleCamera,
+                .deskViewCamera
+            ],
+            mediaType: .video,
+            position: .unspecified
+        )
+
+        return discoverySession.devices.first
+    }
+
     private func observeCaptureHardwareChanges() {
         let center = NotificationCenter.default
+
+        notificationObservers.append(
+            center.addObserver(
+                forName: AVCaptureDevice.wasConnectedNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.rebuildForCurrentHardware(restartIfWanted: true)
+            }
+        )
 
         notificationObservers.append(
             center.addObserver(
@@ -369,6 +427,20 @@ final class CameraSessionController: ObservableObject {
         )
     }
 
+    private func observeSystemPreferredCameraChanges() {
+        guard #available(macOS 13.0, *) else {
+            return
+        }
+
+        AVCaptureDevice.self.addObserver(
+            self,
+            forKeyPath: Self.systemPreferredCameraKeyPath,
+            options: [.new],
+            context: &systemPreferredCameraObservationContext
+        )
+        observesSystemPreferredCamera = true
+    }
+
     private func updateState(for status: AVAuthorizationStatus) {
         switch status {
         case .authorized:
@@ -383,6 +455,23 @@ final class CameraSessionController: ObservableObject {
             state = .failed("Unknown camera permission state")
         }
     }
+
+    private static func initialState() -> CameraSessionState {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            return .idle
+        case .notDetermined:
+            return .idle
+        case .denied:
+            return .denied
+        case .restricted:
+            return .restricted
+        @unknown default:
+            return .failed("Unknown camera permission state")
+        }
+    }
+
+    private static let systemPreferredCameraKeyPath = "systemPreferredCamera"
 }
 
 private extension CameraSessionState {

@@ -47,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         monitor.stop()
+        socialTimeCounter.pause()
+        cameraController.stop()
         overlayController.hide()
     }
 
@@ -97,6 +99,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.recoverFromScreenEnvironmentChange()
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.refreshCameraPermissionStatus()
             }
             .store(in: &cancellables)
     }
@@ -155,9 +164,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func requestCameraAccess() {
-        cameraController.requestAccess { [weak self] status in
-            self?.appModel.cameraPermissionStatus = CameraPermissionStatus(status)
+        let currentStatus = AVCaptureDevice.authorizationStatus(for: .video)
+
+        guard currentStatus == .notDetermined else {
+            refreshCameraPermissionStatus()
+
+            if currentStatus == .denied || currentStatus == .restricted {
+                openCameraPrivacySettings()
+            }
+
+            return
         }
+
+        cameraController.requestAccess { [weak self] _ in
+            self?.refreshCameraPermissionStatus()
+        }
+    }
+
+    private func refreshCameraPermissionStatus() {
+        appModel.cameraPermissionStatus = CameraPermissionStatus(
+            AVCaptureDevice.authorizationStatus(for: .video)
+        )
+    }
+
+    private func openCameraPrivacySettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") else {
+            return
+        }
+
+        NSWorkspace.shared.open(url)
     }
 
     private func checkAutomation() {

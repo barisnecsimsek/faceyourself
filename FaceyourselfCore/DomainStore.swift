@@ -16,10 +16,10 @@ public final class DomainStore: ObservableObject {
         self.defaults = defaults
         self.matcher = matcher
 
-        let saved = defaults.stringArray(forKey: Self.domainsKey) ?? []
-        if saved.isEmpty {
+        if defaults.object(forKey: Self.domainsKey) == nil {
             self.domains = DomainMatcher.defaultDomains
         } else {
+            let saved = defaults.stringArray(forKey: Self.domainsKey) ?? []
             self.domains = Self.cleaned(saved, matcher: matcher)
         }
     }
@@ -69,6 +69,6 @@ public final class DomainStore: ObservableObject {
             cleanedDomains.append(domain)
         }
 
-        return cleanedDomains.isEmpty ? DomainMatcher.defaultDomains : cleanedDomains
+        return cleanedDomains
     }
 }
