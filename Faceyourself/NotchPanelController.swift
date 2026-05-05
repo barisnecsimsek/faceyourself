@@ -1,6 +1,5 @@
 import AppKit
 import AVFoundation
-import Combine
 import FaceyourselfCore
 import QuartzCore
 import SwiftUI
@@ -20,36 +19,37 @@ final class NotchPanelController {
 
     private let cameraController: CameraSessionController
     private let socialTimeCounter: SocialTimeCounter
+    private let cameraStopScheduler: DeferredActionScheduler
     private let panelSize = CGSize(width: 360, height: 230)
     private let expandedTopOffset: CGFloat = 78
     private let collapsedTopOffset: CGFloat = 32
     private let collapsedScale = CGSize(width: 0.16, height: 0.06)
     private let expandedScale = CGSize(width: 1, height: 1)
-    private let showDuration: TimeInterval = 0.42
-    private let hideDuration: TimeInterval = 0.3
+    private let showDuration: TimeInterval = 0.24
+    private let hideDuration: TimeInterval = 0.18
     private let repositionDuration: TimeInterval = 0.18
 
     private var panel: NSPanel?
     private var state: VisibilityState = .hidden
     private var latestFrames: OverlayFrames?
-    private var pendingShowFrames: OverlayFrames?
     private var lastPreferredBounds: BrowserWindowBounds?
+    private var shouldStopCameraImmediatelyAfterCurrentHide = false
     private var animationGeneration = 0
-    private var cancellables = Set<AnyCancellable>()
 
-    init(cameraController: CameraSessionController, socialTimeCounter: SocialTimeCounter) {
+    init(
+        cameraController: CameraSessionController,
+        socialTimeCounter: SocialTimeCounter,
+        cameraStopScheduler: DeferredActionScheduler = DeferredActionScheduler(delay: 2)
+    ) {
         self.cameraController = cameraController
         self.socialTimeCounter = socialTimeCounter
-
-        cameraController.$state
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] cameraState in
-                self?.handleCameraState(cameraState)
-            }
-            .store(in: &cancellables)
+        self.cameraStopScheduler = cameraStopScheduler
     }
 
     func show(preferredBounds: BrowserWindowBounds?) {
+        cameraStopScheduler.cancel()
+        shouldStopCameraImmediatelyAfterCurrentHide = false
+
         let panel = makePanelIfNeeded()
         lastPreferredBounds = preferredBounds
         let frames = overlayFrames(preferredBounds: preferredBounds)
@@ -58,15 +58,8 @@ final class NotchPanelController {
 
         switch state {
         case .hidden:
-            guard cameraController.state.isReadyForOverlayDisplay else {
-                pendingShowFrames = frames
-                return
-            }
-
-            pendingShowFrames = nil
             beginShowAnimation(panel, frames: frames)
         case .hiding:
-            pendingShowFrames = nil
             beginShowAnimation(panel, frames: frames)
         case .showing:
             break
@@ -75,17 +68,36 @@ final class NotchPanelController {
         }
     }
 
-    func hide() {
+    func refresh(preferredBounds: BrowserWindowBounds?) {
+        lastPreferredBounds = preferredBounds
+        let frames = overlayFrames(preferredBounds: preferredBounds)
+        latestFrames = frames
+
         guard let panel else {
-            pendingShowFrames = nil
+            return
+        }
+
+        switch state {
+        case .hidden, .hiding, .showing:
+            break
+        case .visible:
+            repositionIfNeeded(panel, to: frames.expanded)
+        }
+    }
+
+    func hide(stopCameraImmediately: Bool = false) {
+        if stopCameraImmediately {
+            cameraStopScheduler.cancel()
+            shouldStopCameraImmediatelyAfterCurrentHide = true
+        }
+
+        guard let panel else {
             cameraController.stop()
             return
         }
 
-        pendingShowFrames = nil
-
         guard state != .hidden, state != .hiding else {
-            if state == .hidden {
+            if stopCameraImmediately || state == .hidden {
                 cameraController.stop()
             }
 
@@ -93,16 +105,12 @@ final class NotchPanelController {
         }
 
         let frames = latestFrames ?? overlayFrames(preferredBounds: nil)
-        beginHideAnimation(panel, frames: frames)
+        beginHideAnimation(panel, frames: frames, stopCameraImmediately: stopCameraImmediately)
     }
 
     func screenConfigurationDidChange() {
         let frames = overlayFrames(preferredBounds: lastPreferredBounds)
         latestFrames = frames
-
-        if pendingShowFrames != nil {
-            pendingShowFrames = frames
-        }
 
         guard let panel else {
             return
@@ -121,15 +129,6 @@ final class NotchPanelController {
         case .hiding:
             panel.setFrame(frames.collapsed, display: true)
         }
-    }
-
-    private func handleCameraState(_ cameraState: CameraSessionState) {
-        guard let frames = pendingShowFrames, cameraState.isReadyForOverlayDisplay else {
-            return
-        }
-
-        pendingShowFrames = nil
-        beginShowAnimation(makePanelIfNeeded(), frames: frames)
     }
 
     private func makePanelIfNeeded() -> NSPanel {
@@ -206,7 +205,11 @@ final class NotchPanelController {
         }
     }
 
-    private func beginHideAnimation(_ panel: NSPanel, frames: OverlayFrames) {
+    private func beginHideAnimation(
+        _ panel: NSPanel,
+        frames: OverlayFrames,
+        stopCameraImmediately: Bool
+    ) {
         animationGeneration += 1
         let generation = animationGeneration
         state = .hiding
@@ -236,7 +239,18 @@ final class NotchPanelController {
             self.configureContentLayer(panel, scale: self.expandedScale, opacity: 1)
             self.state = .hidden
             self.socialTimeCounter.pause()
-            self.cameraController.stop()
+
+            let shouldStopImmediately = stopCameraImmediately || self.shouldStopCameraImmediatelyAfterCurrentHide
+            self.shouldStopCameraImmediatelyAfterCurrentHide = false
+
+            if shouldStopImmediately {
+                self.cameraStopScheduler.cancel()
+                self.cameraController.stop()
+            } else {
+                self.cameraStopScheduler.request { [weak self] in
+                    self?.cameraController.stop()
+                }
+            }
         }
     }
 
@@ -430,17 +444,6 @@ private extension CALayer {
             width: x.isFinite && x > 0 ? x : 1,
             height: y.isFinite && y > 0 ? y : 1
         )
-    }
-}
-
-private extension CameraSessionState {
-    var isReadyForOverlayDisplay: Bool {
-        switch self {
-        case .running, .denied, .restricted, .unavailable, .waitingForCamera, .failed:
-            return true
-        case .idle, .requestingPermission, .starting:
-            return false
-        }
     }
 }
 

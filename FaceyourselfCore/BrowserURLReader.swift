@@ -95,21 +95,41 @@ public protocol BrowserURLReading {
     func currentActiveBrowser() -> BrowserReading
 }
 
-public final class AppleScriptBrowserURLReader: BrowserURLReading {
-    public init() {}
+public protocol AsyncBrowserURLReading: BrowserURLReading {
+    func currentActiveBrowser(completion: @escaping (BrowserReading) -> Void)
+}
+
+public final class AppleScriptBrowserURLReader: AsyncBrowserURLReading {
+    private let scriptQueue = DispatchQueue(label: "com.faceyourself.applescript", qos: .userInitiated)
+    private let scriptQueueKey = DispatchSpecificKey<Bool>()
+    private var compiledScripts: [String: NSAppleScript] = [:]
+
+    public init() {
+        scriptQueue.setSpecific(key: scriptQueueKey, value: true)
+    }
 
     public func currentActiveBrowser() -> BrowserReading {
-        guard
-            let app = NSWorkspace.shared.frontmostApplication,
-            let browser = SupportedBrowser(
-                bundleIdentifier: app.bundleIdentifier,
-                displayName: app.localizedName
-            )
-        else {
+        guard let browser = Self.frontmostSupportedBrowser() else {
             return .unsupported()
         }
 
         return readURL(for: browser)
+    }
+
+    public func currentActiveBrowser(completion: @escaping (BrowserReading) -> Void) {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.currentActiveBrowser(completion: completion)
+            }
+            return
+        }
+
+        guard let browser = Self.frontmostSupportedBrowser() else {
+            completion(.unsupported())
+            return
+        }
+
+        readURL(for: browser, completion: completion)
     }
 
     public func probeFirstAvailableBrowser() -> BrowserReading {
@@ -125,8 +145,30 @@ public final class AppleScriptBrowserURLReader: BrowserURLReading {
     }
 
     public func readURL(for browser: SupportedBrowser) -> BrowserReading {
-        let source = scriptSource(for: browser)
-        guard let script = NSAppleScript(source: source) else {
+        if isOnScriptQueue {
+            return readURLOnScriptQueue(for: browser)
+        }
+
+        return scriptQueue.sync {
+            readURLOnScriptQueue(for: browser)
+        }
+    }
+
+    public func readURL(for browser: SupportedBrowser, completion: @escaping (BrowserReading) -> Void) {
+        scriptQueue.async { [weak self] in
+            guard let self else {
+                return
+            }
+
+            let reading = self.readURLOnScriptQueue(for: browser)
+            DispatchQueue.main.async {
+                completion(reading)
+            }
+        }
+    }
+
+    private func readURLOnScriptQueue(for browser: SupportedBrowser) -> BrowserReading {
+        guard let script = cachedScript(for: browser) else {
             return BrowserReading(
                 browser: browser,
                 urlString: nil,
@@ -148,7 +190,40 @@ public final class AppleScriptBrowserURLReader: BrowserURLReading {
             )
         }
 
-        return parse(output.stringValue ?? "", browser: browser)
+        return Self.parse(output.stringValue ?? "", browser: browser)
+    }
+
+    private var isOnScriptQueue: Bool {
+        DispatchQueue.getSpecific(key: scriptQueueKey) == true
+    }
+
+    private func cachedScript(for browser: SupportedBrowser) -> NSAppleScript? {
+        if let script = compiledScripts[browser.bundleIdentifier] {
+            return script
+        }
+
+        guard let script = NSAppleScript(source: scriptSource(for: browser)) else {
+            return nil
+        }
+
+        var error: NSDictionary?
+        guard script.compileAndReturnError(&error) else {
+            return nil
+        }
+
+        compiledScripts[browser.bundleIdentifier] = script
+        return script
+    }
+
+    private static func frontmostSupportedBrowser() -> SupportedBrowser? {
+        guard let app = NSWorkspace.shared.frontmostApplication else {
+            return nil
+        }
+
+        return SupportedBrowser(
+            bundleIdentifier: app.bundleIdentifier,
+            displayName: app.localizedName
+        )
     }
 
     private func scriptSource(for browser: SupportedBrowser) -> String {
@@ -175,19 +250,19 @@ public final class AppleScriptBrowserURLReader: BrowserURLReading {
         }
     }
 
-    private func parse(_ rawOutput: String, browser: SupportedBrowser) -> BrowserReading {
+    static func parse(_ rawOutput: String, browser: SupportedBrowser) -> BrowserReading {
         let lines = rawOutput.components(separatedBy: .newlines)
         let urlString = lines.first?.trimmingCharacters(in: .whitespacesAndNewlines)
         let bounds = lines.dropFirst().first.flatMap(parseBounds)
 
         return BrowserReading(
             browser: browser,
-            urlString: urlString?.isEmpty == true ? nil : urlString,
+            urlString: urlString.flatMap { $0.isEmpty ? nil : $0 },
             windowBounds: bounds
         )
     }
 
-    private func parseBounds(_ rawBounds: String) -> BrowserWindowBounds? {
+    static func parseBounds(_ rawBounds: String) -> BrowserWindowBounds? {
         let values = rawBounds
             .split(separator: ",")
             .compactMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) }

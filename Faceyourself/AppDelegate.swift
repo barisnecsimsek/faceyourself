@@ -49,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         monitor.stop()
         socialTimeCounter.pause()
         cameraController.stop()
-        overlayController.hide()
+        overlayController.hide(stopCameraImmediately: true)
     }
 
     private func configureActions() {
@@ -67,7 +67,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appModel.$isPaused
             .removeDuplicates()
             .sink { [weak self] isPaused in
-                self?.monitor.setPaused(isPaused)
+                guard let self else {
+                    return
+                }
+
+                self.monitor.setPaused(isPaused)
+                if isPaused {
+                    self.overlayController.hide(stopCameraImmediately: true)
+                    self.cameraController.stop()
+                }
             }
             .store(in: &cancellables)
 
@@ -108,17 +116,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.refreshCameraPermissionStatus()
             }
             .store(in: &cancellables)
+
+        let workspaceNotifications = NSWorkspace.shared.notificationCenter
+        workspaceNotifications.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .merge(with: workspaceNotifications.publisher(for: NSWorkspace.didDeactivateApplicationNotification))
+            .receive(on: DispatchQueue.main)
+            .throttle(for: .milliseconds(100), scheduler: DispatchQueue.main, latest: true)
+            .sink { [weak self] _ in
+                self?.monitor.poll()
+            }
+            .store(in: &cancellables)
     }
 
     private func configureMonitor() {
         monitor.onDecision = { [weak self] decision in
-            DispatchQueue.main.async {
+            self?.performOnMain {
                 self?.handle(decision)
             }
         }
 
         monitor.onSnapshot = { [weak self] snapshot in
-            DispatchQueue.main.async {
+            self?.performOnMain {
                 self?.appModel.monitorMessage = snapshot.message
                 self?.appModel.lastObservedURL = snapshot.reading.urlString ?? ""
                 self?.appModel.isOverlayVisible = snapshot.isShowing
@@ -128,12 +146,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func handle(_ decision: MonitorDecision) {
         switch decision {
-        case .show(let reading), .refresh(let reading):
+        case .show(let reading):
             overlayController.show(preferredBounds: reading.windowBounds)
+        case .refresh(let reading):
+            overlayController.refresh(preferredBounds: reading.windowBounds)
         case .hide:
             overlayController.hide()
         case .keep:
             break
+        }
+    }
+
+    private func performOnMain(_ work: @escaping () -> Void) {
+        if Thread.isMainThread {
+            work()
+        } else {
+            DispatchQueue.main.async(execute: work)
         }
     }
 

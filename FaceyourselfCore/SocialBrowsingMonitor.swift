@@ -21,10 +21,15 @@ public final class SocialBrowsingMonitor {
     private let urlReader: BrowserURLReading
     private let domainProvider: () -> [String]
     private let matcher: DomainMatcher
-    private let pollInterval: TimeInterval
+    private let activePollInterval: TimeInterval
+    private let idlePollInterval: TimeInterval
     private let hideDelay: TimeInterval
 
     private var timer: Timer?
+    private var isRunning = false
+    private var isPollInFlight = false
+    private var shouldPollAgainAfterInFlight = false
+    private var pollAttemptID = 0
     private var lastNonMatchingAt: Date?
     private var isShowing = false
     private var isPaused = false
@@ -33,30 +38,32 @@ public final class SocialBrowsingMonitor {
         urlReader: BrowserURLReading,
         domainProvider: @escaping () -> [String],
         matcher: DomainMatcher = DomainMatcher(),
-        pollInterval: TimeInterval = 1,
-        hideDelay: TimeInterval = 1.5
+        pollInterval: TimeInterval = 0.5,
+        activePollInterval: TimeInterval? = nil,
+        idlePollInterval: TimeInterval? = nil,
+        hideDelay: TimeInterval = 0.8
     ) {
         self.urlReader = urlReader
         self.domainProvider = domainProvider
         self.matcher = matcher
-        self.pollInterval = pollInterval
+        self.activePollInterval = activePollInterval ?? pollInterval
+        self.idlePollInterval = idlePollInterval ?? max(1.5, pollInterval)
         self.hideDelay = hideDelay
     }
 
     public func start() {
         stopTimerOnly()
+        isRunning = true
         poll()
-
-        let timer = Timer(timeInterval: pollInterval, repeats: true) { [weak self] _ in
-            self?.poll()
-        }
-
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
     }
 
     public func stop() {
+        isRunning = false
         stopTimerOnly()
+        isPollInFlight = false
+        shouldPollAgainAfterInFlight = false
+        pollAttemptID += 1
+
         if isShowing {
             isShowing = false
             onDecision?(.hide)
@@ -74,8 +81,15 @@ public final class SocialBrowsingMonitor {
 
     @discardableResult
     public func poll(now: Date = Date()) -> MonitorDecision {
-        let decision = tick(now: now)
-        onDecision?(decision)
+        stopTimerOnly()
+
+        if let asyncReader = urlReader as? AsyncBrowserURLReading {
+            return pollAsync(with: asyncReader, now: now)
+        }
+
+        let reading = urlReader.currentActiveBrowser()
+        let decision = finish(reading: reading, now: now)
+        scheduleNextPoll(after: nextInterval(after: reading))
         return decision
     }
 
@@ -83,11 +97,64 @@ public final class SocialBrowsingMonitor {
     public func tick(now: Date = Date()) -> MonitorDecision {
         if isPaused {
             let reading = BrowserReading.unsupported()
-            emitSnapshot(reading: reading, isMatching: false)
-            return .keep
+            return decide(reading: reading, now: now)
         }
 
         let reading = urlReader.currentActiveBrowser()
+        return decide(reading: reading, now: now)
+    }
+
+    func nextInterval(after reading: BrowserReading) -> TimeInterval {
+        reading.browser == nil ? idlePollInterval : activePollInterval
+    }
+
+    private func pollAsync(with asyncReader: AsyncBrowserURLReading, now: Date) -> MonitorDecision {
+        if isPaused {
+            let reading = BrowserReading.unsupported()
+            let decision = finish(reading: reading, now: now)
+            scheduleNextPoll(after: nextInterval(after: reading))
+            return decision
+        }
+
+        guard !isPollInFlight else {
+            shouldPollAgainAfterInFlight = true
+            return .keep
+        }
+
+        isPollInFlight = true
+        pollAttemptID += 1
+        let attemptID = pollAttemptID
+        asyncReader.currentActiveBrowser { [weak self] reading in
+            DispatchQueue.main.async {
+                guard let self, self.pollAttemptID == attemptID else {
+                    return
+                }
+
+                self.isPollInFlight = false
+                _ = self.finish(reading: reading, now: Date())
+
+                if self.shouldPollAgainAfterInFlight {
+                    self.shouldPollAgainAfterInFlight = false
+                    _ = self.poll()
+                    return
+                }
+
+                self.scheduleNextPoll(after: self.nextInterval(after: reading))
+            }
+        }
+
+        return .keep
+    }
+
+    @discardableResult
+    private func finish(reading: BrowserReading, now: Date) -> MonitorDecision {
+        let decision = decide(reading: reading, now: now)
+        onDecision?(decision)
+        return decision
+    }
+
+    @discardableResult
+    private func decide(reading: BrowserReading, now: Date) -> MonitorDecision {
         let isMatching = reading.urlString.map {
             matcher.matches(urlString: $0, domains: domainProvider())
         } ?? false
@@ -120,6 +187,21 @@ public final class SocialBrowsingMonitor {
     private func stopTimerOnly() {
         timer?.invalidate()
         timer = nil
+    }
+
+    private func scheduleNextPoll(after interval: TimeInterval) {
+        guard isRunning else {
+            return
+        }
+
+        stopTimerOnly()
+
+        let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
+            self?.poll()
+        }
+
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     private func emitSnapshot(reading: BrowserReading, isMatching: Bool) {

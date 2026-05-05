@@ -27,9 +27,12 @@
 		984B57B1E71540A567FD0175 /* FaceyourselfCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 12D01AA37F989242A0527B6D /* FaceyourselfCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		B1DAB6FB28221C58B962C481 /* NotchPanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0968C66508D197A095EADE /* NotchPanelController.swift */; };
 		C064975E6B88018AFFFC1F8B /* FaceyourselfCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 12D01AA37F989242A0527B6D /* FaceyourselfCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		CBAC4E8422FF57FABA5BD956 /* BrowserURLReaderParseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FD2D8C0FDFC1AAEFD652ED /* BrowserURLReaderParseTests.swift */; };
+		D0D2D3BA4F26CD746798991E /* DeferredActionSchedulerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB82E1DC098914847783F585 /* DeferredActionSchedulerTests.swift */; };
 		D4CDBCC7BA337DB490B9EF36 /* DomainMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5240EE8D37D6F21066F0F1EE /* DomainMatcher.swift */; };
 		DAE943D8782975BC7DD450A1 /* FaceyourselfCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 12D01AA37F989242A0527B6D /* FaceyourselfCore.framework */; };
 		E05B2B786A17170209C1A264 /* StatusItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1A5354DFE44E84E13B6374 /* StatusItemController.swift */; };
+		E618F943B68F46AA032F5F84 /* DeferredActionScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8264A0C8CF26838B914C480E /* DeferredActionScheduler.swift */; };
 		F999EABC5B7EE9A2D3EA1CEE /* SetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AEC3E8B30B73BBDE9FEA16 /* SetupView.swift */; };
 		FA46E87859F519332B1A82AB /* SocialTimeCounter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC5EEDA30595E7A6F8D7588A /* SocialTimeCounter.swift */; };
 		FA901D749F25B6C63A59900F /* CameraPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F467588FBA750923F4681F3A /* CameraPreviewView.swift */; };
@@ -93,12 +96,15 @@
 		646FC73522E619A4C9EF57DE /* CameraSessionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSessionController.swift; sourceTree = "<group>"; };
 		723B668FB7416049D6703444 /* SocialBrowsingMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialBrowsingMonitor.swift; sourceTree = "<group>"; };
 		7B6FB8BF506BE08EF3B0A630 /* SocialTimeCounterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialTimeCounterTests.swift; sourceTree = "<group>"; };
+		8264A0C8CF26838B914C480E /* DeferredActionScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeferredActionScheduler.swift; sourceTree = "<group>"; };
 		83F63B4E2A5D1D70F91CC3C0 /* FaceyourselfTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FaceyourselfTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9CD933CCED3C5C383A156B26 /* OverlayText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayText.swift; sourceTree = "<group>"; };
 		BC5EEDA30595E7A6F8D7588A /* SocialTimeCounter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialTimeCounter.swift; sourceTree = "<group>"; };
 		C93F494A488C7F152763DF53 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		CB82E1DC098914847783F585 /* DeferredActionSchedulerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeferredActionSchedulerTests.swift; sourceTree = "<group>"; };
 		D7D6918C05BFF5A540CDABB7 /* DomainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainStore.swift; sourceTree = "<group>"; };
 		DF67B4DF2326474F817448BA /* SetupWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupWindowController.swift; sourceTree = "<group>"; };
+		E1FD2D8C0FDFC1AAEFD652ED /* BrowserURLReaderParseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserURLReaderParseTests.swift; sourceTree = "<group>"; };
 		ECC67DB362CF6F58106AADA5 /* DomainMatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainMatcherTests.swift; sourceTree = "<group>"; };
 		F467588FBA750923F4681F3A /* CameraPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreviewView.swift; sourceTree = "<group>"; };
 		F5AEC3E8B30B73BBDE9FEA16 /* SetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupView.swift; sourceTree = "<group>"; };
@@ -131,6 +137,7 @@
 			isa = PBXGroup;
 			children = (
 				1500288B74DBDBB388A8176F /* BrowserURLReader.swift */,
+				8264A0C8CF26838B914C480E /* DeferredActionScheduler.swift */,
 				5240EE8D37D6F21066F0F1EE /* DomainMatcher.swift */,
 				D7D6918C05BFF5A540CDABB7 /* DomainStore.swift */,
 				9CD933CCED3C5C383A156B26 /* OverlayText.swift */,
@@ -180,6 +187,8 @@
 		805989DB4D4F7E688A335BF9 /* FaceyourselfTests */ = {
 			isa = PBXGroup;
 			children = (
+				E1FD2D8C0FDFC1AAEFD652ED /* BrowserURLReaderParseTests.swift */,
+				CB82E1DC098914847783F585 /* DeferredActionSchedulerTests.swift */,
 				ECC67DB362CF6F58106AADA5 /* DomainMatcherTests.swift */,
 				6008164C57D0CB5E10BB8C49 /* DomainStoreTests.swift */,
 				FA1267FDED50AE761EA66D8A /* OverlayTextTests.swift */,
@@ -308,6 +317,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				09802CDC0B546C764362A68A /* BrowserURLReader.swift in Sources */,
+				E618F943B68F46AA032F5F84 /* DeferredActionScheduler.swift in Sources */,
 				D4CDBCC7BA337DB490B9EF36 /* DomainMatcher.swift in Sources */,
 				87BD9B1DFCA65F3168C35978 /* DomainStore.swift in Sources */,
 				9083E67DC0E963A8EA778181 /* OverlayText.swift in Sources */,
@@ -320,6 +330,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CBAC4E8422FF57FABA5BD956 /* BrowserURLReaderParseTests.swift in Sources */,
+				D0D2D3BA4F26CD746798991E /* DeferredActionSchedulerTests.swift in Sources */,
 				32AE6980CF5BF8B4EF6CCB06 /* DomainMatcherTests.swift in Sources */,
 				348AECD7F6FFEDE1CB39963A /* DomainStoreTests.swift in Sources */,
 				4A09A0FD85F3B10008DDDF17 /* OverlayTextTests.swift in Sources */,

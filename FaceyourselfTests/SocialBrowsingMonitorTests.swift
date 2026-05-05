@@ -60,6 +60,68 @@ final class SocialBrowsingMonitorTests: XCTestCase {
         monitor.setPaused(true)
         XCTAssertEqual(monitor.tick(), .keep)
     }
+
+    func testQuickReturnToSocialDoesNotEmitHide() {
+        let reader = FakeBrowserURLReader()
+        let monitor = SocialBrowsingMonitor(
+            urlReader: reader,
+            domainProvider: { ["instagram.com"] },
+            hideDelay: 0.8
+        )
+
+        reader.reading = BrowserReading(
+            browser: SupportedBrowser(bundleIdentifier: "com.apple.Safari", displayName: "Safari"),
+            urlString: "https://instagram.com",
+            windowBounds: nil
+        )
+        XCTAssertEqual(monitor.tick(now: Date(timeIntervalSince1970: 0)), .show(reader.reading))
+
+        reader.reading = BrowserReading(
+            browser: SupportedBrowser(bundleIdentifier: "com.apple.Safari", displayName: "Safari"),
+            urlString: "https://apple.com",
+            windowBounds: nil
+        )
+        XCTAssertEqual(monitor.tick(now: Date(timeIntervalSince1970: 0.5)), .keep)
+
+        reader.reading = BrowserReading(
+            browser: SupportedBrowser(bundleIdentifier: "com.apple.Safari", displayName: "Safari"),
+            urlString: "https://instagram.com/explore",
+            windowBounds: nil
+        )
+        XCTAssertEqual(monitor.tick(now: Date(timeIntervalSince1970: 0.7)), .refresh(reader.reading))
+    }
+
+    func testNextIntervalIsActiveWhenBrowserFrontmost() {
+        let reader = FakeBrowserURLReader()
+        let monitor = SocialBrowsingMonitor(
+            urlReader: reader,
+            domainProvider: { ["instagram.com"] },
+            pollInterval: 0.5,
+            activePollInterval: 0.35,
+            idlePollInterval: 1.5
+        )
+
+        let reading = BrowserReading(
+            browser: SupportedBrowser(bundleIdentifier: "com.apple.Safari", displayName: "Safari"),
+            urlString: "https://apple.com",
+            windowBounds: nil
+        )
+
+        XCTAssertEqual(monitor.nextInterval(after: reading), 0.35)
+    }
+
+    func testNextIntervalIsIdleWhenNoBrowserIsFrontmost() {
+        let reader = FakeBrowserURLReader()
+        let monitor = SocialBrowsingMonitor(
+            urlReader: reader,
+            domainProvider: { ["instagram.com"] },
+            pollInterval: 0.5,
+            activePollInterval: 0.35,
+            idlePollInterval: 1.5
+        )
+
+        XCTAssertEqual(monitor.nextInterval(after: .unsupported()), 1.5)
+    }
 }
 
 private final class FakeBrowserURLReader: BrowserURLReading {
