@@ -17,7 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         urlReader: browserReader,
         domainProvider: { [weak self] in
             self?.appModel.domainStore.domains ?? DomainMatcher.defaultDomains
-        }
+        },
+        activePollInterval: 3,
+        idlePollInterval: 5
     )
 
     private var statusItemController: StatusItemController?
@@ -256,14 +258,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func checkAutomation() {
-        let reading = browserReader.probeFirstAvailableBrowser()
+        // Immediate feedback so the button never looks dead while the
+        // AppleScript runs on a background queue.
+        appModel.automationMessage = "Checking browser automation…"
 
-        if let errorMessage = reading.errorMessage {
-            appModel.automationMessage = "Needs browser automation permission: \(errorMessage)"
-        } else if let browser = reading.browser {
-            appModel.automationMessage = "Automation can read \(browser.displayName)."
-        } else {
-            appModel.automationMessage = "Open Safari, Chrome, Arc, Brave, Edge, or Comet, then check again."
+        let runningBrowsers = NSWorkspace.shared.runningApplications.compactMap {
+            SupportedBrowser(bundleIdentifier: $0.bundleIdentifier, displayName: $0.localizedName)
+        }
+
+        guard let browser = runningBrowsers.first else {
+            // Surface what *is* running to make "nothing happens" diagnosable.
+            let runningNames = NSWorkspace.shared.runningApplications
+                .compactMap { $0.localizedName }
+                .joined(separator: ", ")
+            appModel.automationMessage = "No supported browser detected. Open Safari, Chrome, Arc, Brave, Edge, or Comet, then check again. (Running: \(runningNames))"
+            return
+        }
+
+        // Run off the main thread so the UI never freezes, and so the macOS
+        // Automation prompt can appear.
+        browserReader.readURL(for: browser) { [weak self] reading in
+            guard let self else { return }
+
+            if let errorMessage = reading.errorMessage {
+                self.appModel.automationMessage = "Needs browser automation permission for \(browser.displayName): \(errorMessage)"
+            } else if let resolved = reading.browser {
+                self.appModel.automationMessage = "Automation can read \(resolved.displayName)."
+            } else {
+                self.appModel.automationMessage = "Could not read \(browser.displayName). Make sure a window is open, then check again."
+            }
         }
     }
 }

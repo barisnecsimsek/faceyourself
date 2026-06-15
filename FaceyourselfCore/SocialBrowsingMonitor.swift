@@ -105,7 +105,9 @@ public final class SocialBrowsingMonitor {
     }
 
     func nextInterval(after reading: BrowserReading) -> TimeInterval {
-        reading.browser == nil ? idlePollInterval : activePollInterval
+        // Poll quickly while a configured site is detected (overlay showing),
+        // and back off while idle (no match) to keep CPU low.
+        isShowing ? activePollInterval : idlePollInterval
     }
 
     private func pollAsync(with asyncReader: AsyncBrowserURLReading, now: Date) -> MonitorDecision {

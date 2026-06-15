@@ -239,12 +239,20 @@ public final class AppleScriptBrowserURLReader: AsyncBrowserURLReading {
             end tell
             """
         case .chromium:
+            // Arc (and some Chromium variants) expose the active tab URL but not
+            // `bounds of front window`. Treat bounds as best-effort: if they
+            // can't be read, still return the URL so detection works and the
+            // overlay falls back to a default position.
             return """
             tell application id "\(browser.bundleIdentifier)"
                 if (count of windows) = 0 then return ""
-                set b to bounds of front window
                 set currentURL to URL of active tab of front window
-                return currentURL & linefeed & ((item 1 of b) as text) & "," & ((item 2 of b) as text) & "," & ((item 3 of b) as text) & "," & ((item 4 of b) as text)
+                set boundsText to ""
+                try
+                    set b to bounds of front window
+                    set boundsText to ((item 1 of b) as text) & "," & ((item 2 of b) as text) & "," & ((item 3 of b) as text) & "," & ((item 4 of b) as text)
+                end try
+                return currentURL & linefeed & boundsText
             end tell
             """
         }

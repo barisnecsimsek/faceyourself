@@ -526,8 +526,9 @@ private struct OverlayCameraView: View {
                         duration: 0.58
                     )
                     .foregroundStyle(.white.opacity(0.62))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.68)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.9)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 .multilineTextAlignment(.center)
                 .shadow(color: .black.opacity(0.5), radius: 4, x: 0, y: 2)

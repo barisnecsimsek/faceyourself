@@ -91,7 +91,7 @@ final class SocialBrowsingMonitorTests: XCTestCase {
         XCTAssertEqual(monitor.tick(now: Date(timeIntervalSince1970: 0.7)), .refresh(reader.reading))
     }
 
-    func testNextIntervalIsActiveWhenBrowserFrontmost() {
+    func testNextIntervalIsActiveWhenMatchingSiteIsDetected() {
         let reader = FakeBrowserURLReader()
         let monitor = SocialBrowsingMonitor(
             urlReader: reader,
@@ -103,14 +103,19 @@ final class SocialBrowsingMonitorTests: XCTestCase {
 
         let reading = BrowserReading(
             browser: SupportedBrowser(bundleIdentifier: "com.apple.Safari", displayName: "Safari"),
-            urlString: "https://apple.com",
+            urlString: "https://instagram.com/feed",
             windowBounds: nil
         )
+
+        // decide() flips isShowing to true on a match, which drives the active interval.
+        _ = monitor.poll()
+        reader.reading = reading
+        _ = monitor.poll()
 
         XCTAssertEqual(monitor.nextInterval(after: reading), 0.35)
     }
 
-    func testNextIntervalIsIdleWhenNoBrowserIsFrontmost() {
+    func testNextIntervalIsIdleWhenNoMatchingSite() {
         let reader = FakeBrowserURLReader()
         let monitor = SocialBrowsingMonitor(
             urlReader: reader,
@@ -120,6 +125,14 @@ final class SocialBrowsingMonitorTests: XCTestCase {
             idlePollInterval: 1.5
         )
 
+        // A browser is frontmost but on a non-configured site: idle.
+        let reading = BrowserReading(
+            browser: SupportedBrowser(bundleIdentifier: "com.apple.Safari", displayName: "Safari"),
+            urlString: "https://apple.com",
+            windowBounds: nil
+        )
+
+        XCTAssertEqual(monitor.nextInterval(after: reading), 1.5)
         XCTAssertEqual(monitor.nextInterval(after: .unsupported()), 1.5)
     }
 }
